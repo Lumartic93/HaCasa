@@ -27,6 +27,7 @@ import { BASE, TAG, icon, slug, isOn, unavailable, isDown, comfort, humidityText
 import { ghost, tw, afterRender, setMotion } from "./motion.js";
 import { renderNovaHome, novaStyles } from "./novahome.js";
 import { novaTheme } from "./novatheme.js";
+import { renderNovaRoom, novaRoomStyles } from "./novaroom.js";
 
 /** numbers with their unit (6,8 kWh · 50% · 12 min · 14:02) rendered white inside a notice */
 const emph = text => { const parts = String(text ?? "").split(/(\d+(?:[.,:]\d+)?(?:\s?(?:%|kWh|W|kW|°C?|min|uur|u|×))?)/g); return parts.map((x, i) => i % 2 ? html`<b>${x}</b>` : x); };
@@ -41,7 +42,7 @@ const FONT = "https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;5
 const DEFAULT_CONFIG = { rooms: "auto", roomImage: "/local/images/rooms/{slug}.jpg", homeImage: "/local/images/rooms/home.jpg", home: {}, more: [] };   // no room cap by default (#146); Settings → Kamers can set one
 
 class HacasaNova extends LitElement {
-  static styles = [styles, novaStyles, novaTheme];
+  static styles = [styles, novaStyles, novaTheme, novaRoomStyles];
   static properties = {
     hass: { attribute: false }, narrow: { type: Boolean }, route: { attribute: false }, panel: { attribute: false },
     config: { state: true }, popup: { state: true }, drawer: { state: true }, edit: { state: true }, editKey: { state: true }, editOrder: { state: true }, editDrag: { state: true }, iconPick: { state: true }, tick: { state: true }, now: { state: true },
@@ -497,10 +498,10 @@ class HacasaNova extends LitElement {
     const phone = matchMedia("(max-width:900px)").matches;
     const nova = phone && !room && !isPage && !this.edit && this.config.home?.nova !== false;   // new home layout on phones
     const nv = phone && !this.edit && this.config.home?.nova !== false && this.config.phoneNav !== "top";   // warm phone theme everywhere, top nav hidden (novatheme.js)
-    this.toggleAttribute("nv", nv);
+    this.toggleAttribute("nv", nv); this._nv = nv;
     return html`${wxDefs}
       ${this._prevBg ? html`<div class="bg out" style="--bg:url(&quot;${this._prevBg}&quot;)"></div>` : nothing}
-      ${keyed(bg || "plain", isPage ? html`<div class="bg plain"></div>` : html`<div class=${classMap({ bg: true, grad: !this.bgOk(bg), hero: nova })} style=${this.bgStyle(bg, room?.slug)}></div>`)}
+      ${keyed(bg || "plain", isPage ? html`<div class="bg plain"></div>` : html`<div class=${classMap({ bg: true, grad: !this.bgOk(bg), hero: nova || (nv && !!room) })} style=${this.bgStyle(bg, room?.slug)}></div>`)}
       <nav class=${classMap({ nav: true, open: this.drawer, srch: !!this.searchOpen, topnav: this.config.phoneNav === "top", nhide: nv })}>
         <a class="logo" @click=${() => this.go(null)}><span class="mark"><img class="ico logo" src=${icon("hacasa")} alt="HaCasa"></span>${brandTitle(this.config.title || t("Thuis") + ".")}</a>
         ${this.renderLinks(room, isPage)}
@@ -721,6 +722,7 @@ class HacasaNova extends LitElement {
     for (const b of e.battery.filter(x => +x.state?.state <= (this.config.home?.lowBattery ?? 20))) items.push({ k: "battery", icon: "mdi:battery-20", title: name(this.hass, b), text: t("Batterij {n}%", { n: b.state.state }) });
     if (e.lights.length) items.push({ k: "lights", icon: "mdi:lightbulb-outline", title: t("Lampen"), text: r.lightsOn ? t("{n} van {m} aan", { n: r.lightsOn, m: e.lights.length }) : t("Alles uit") });
     if (r.motion) items.push({ k: "motion", icon: "mdi:motion-sensor", title: t("Beweging"), text: r.motionOn ? t("Nu") : relTime(r.motion.last_changed) });
+    if (this._nv && !this.editing(r.id)) return renderNovaRoom(this, r, this.applyPage(r.id, this.roomAllCards(r)), this.applyPage(r.id, this.roomCards(r)));
     const editing = this.editing(r.id), cards = editing ? [editStrip(this, r.id)] : this.applyPage(r.id, this.roomCards(r)).map(c => c.tpl);
     return html`<div class="scroll">
       ${this.renderTitle(r.temp, r.name, "", this.tickerOn(r.id, items), this.renderPills(null, r.id), r.id, nothing, r.hum)}
