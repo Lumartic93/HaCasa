@@ -207,8 +207,8 @@ export const novaStyles = css`
     .nh-bar{height:5px;border-radius:3px;background:rgba(255,255,255,.08);margin-top:12px;overflow:hidden}.nh-bar i{display:block;height:100%;border-radius:3px;background:linear-gradient(90deg,var(--tan),var(--tan2))}.nh-bar.low i{background:var(--bad)}
     .nh-ms{display:grid;grid-template-columns:repeat(3,1fr)}.nh-ms.top{margin-top:14px;padding-top:12px;border-top:1px solid var(--nl)}
     .nh-ms div{display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--t2);white-space:nowrap}.nh-ms .ni{width:15px;height:15px;color:var(--tan2)}.nh-ms b{color:#fff;font-weight:600}
-    .nh-g{display:grid;grid-template-columns:1fr 1fr;gap:12px;flex:none}
-    .nh-nx{display:flex;align-items:center;gap:11px;padding:12px 14px;min-height:64px}.nh-nx>div{min-width:0}.nh-nx b{display:block;font-size:14.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .nh-g{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;flex:none}
+    .nh-nx{min-width:0;overflow:hidden;display:flex;align-items:center;gap:11px;padding:12px 14px;min-height:64px}.nh-nx>div{min-width:0}.nh-nx small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.nh-nx b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;font-size:14.5px;font-weight:600;line-height:1.25;overflow:hidden;overflow-wrap:anywhere}
     .nh-cam{position:relative;height:96px;border-radius:22px;overflow:hidden;background:linear-gradient(160deg,#4a423a,#221e1b);border:1px solid var(--nl);cursor:pointer}
     .nh-cam hcn-cam-snap{position:absolute;inset:0}
     .nh-cam::after{content:"";position:absolute;inset:0;background:linear-gradient(transparent 35%,rgba(0,0,0,.65))}
