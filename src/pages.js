@@ -237,7 +237,7 @@ export const pageStyles = `
   .ppills button img.ico,.ppills button ha-icon{width:17px;height:17px;--mdc-icon-size:17px}
   .seg.pseg{height:46px;padding:4px;border-radius:999px;background:rgba(255,255,255,.10);border:1px solid var(--line);display:inline-flex;flex-wrap:nowrap;gap:2px;width:max-content;max-width:100%}
   .seg.pseg button{height:100%;padding:0 14px;border:0;border-radius:999px;background:transparent;color:var(--fg-3);font:inherit;font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase;cursor:pointer}
-  .seg.pseg button.on{background:rgba(255,255,255,.9);color:#1d1d1f}
+  .seg.pseg button.on{background:var(--sel,rgba(255,255,255,.9));color:var(--sel-fg,#1d1d1f)}
   .sblks{columns:400px;column-gap:6px;margin-top:26px}
   .sblk{border-radius:var(--r);background:rgba(255,255,255,.08);border:1px solid var(--line);box-shadow:0 1px 0 rgba(255,255,255,.08) inset;padding:6px 0;backdrop-filter:blur(16px) saturate(1.2);-webkit-backdrop-filter:blur(16px) saturate(1.2);break-inside:avoid;margin-bottom:6px}
   .sblk h3{display:flex;justify-content:space-between;align-items:center;padding:12px 20px 8px;font-size:12px;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:var(--fg-2)}
@@ -254,7 +254,7 @@ export const pageStyles = `
   .srow .val small{font-size:11px;font-weight:600;color:var(--fg-3);margin-left:3px}
   .srow .val.dim{color:var(--fg-3)}
   .srow .st{display:inline-flex;align-items:center;justify-content:center;height:22px;padding:1px 8px 0 10px;line-height:1;border-radius:999px;background:rgba(255,255,255,.12);font-size:10px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:var(--fg-2)}
-  .srow.on .st{background:rgba(255,255,255,.9);color:#1d1d1f}
+  .srow.on .st{background:var(--sel,rgba(255,255,255,.9));color:var(--sel-fg,#1d1d1f)}
   .srow.dim{color:var(--fg-3)}
   .srow.err .st{background:rgba(242,122,92,.6);color:#fff}
   .srow .tog{width:38px;height:22px;border-radius:999px;background:rgba(255,255,255,.18);position:relative;justify-self:end;cursor:pointer;flex:none;transition:background .2s}

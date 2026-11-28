@@ -252,7 +252,7 @@ export const settingsStyles = `
   .settings .dnone small{font-size:11px;font-weight:500}
   .settings .dl{padding:0 2px 2px}
   .settings .dl b{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700}
-  .settings .dl b i{font-style:normal;min-width:18px;height:18px;padding:0 5px;border-radius:999px;background:rgba(255,255,255,.9);color:#1d1d1f;font-size:10px;display:inline-grid;place-items:center}
+  .settings .dl b i{font-style:normal;min-width:18px;height:18px;padding:0 5px;border-radius:999px;background:var(--sel,rgba(255,255,255,.9));color:var(--sel-fg,#1d1d1f);font-size:10px;display:inline-grid;place-items:center}
   .settings .dl small{display:block;font-size:11px;font-weight:500;color:var(--fg-3);margin-top:3px;line-height:1.35}
   .settings .dsec h4 .link{margin-left:auto;border:0;background:none;color:var(--fg-3);font:inherit;font-size:11px;letter-spacing:1px;text-transform:uppercase;cursor:pointer}
   .settings .dsec h4{display:flex;align-items:center;font-size:12px;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:var(--fg-2);margin:0 0 8px 2px}

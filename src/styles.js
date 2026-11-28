@@ -19,7 +19,7 @@ export const styles = css`
   :host{
     --fg:#fff; --fg-2:rgba(255,255,255,.78); --fg-3:rgba(255,255,255,.55);
     --card:rgba(255,255,255,.10); --card-on:rgba(255,255,255,.34);
-    --line:rgba(255,255,255,.14); --line-on:rgba(255,255,255,.38); --accent:#f2b63a;
+    --line:rgba(255,255,255,.14); --line-on:rgba(255,255,255,.38); --accent:#f2b63a; --sel:rgba(255,255,255,.9); --sel-fg:#1d1d1f;
     --pad:8vw; --u:clamp(1px, min(.07vw, .12vh), 1.25px); --card-h:calc(200 * var(--u)); --card-w:calc(var(--card-h) * 1.6); --card-gap:6px;
     --r:8px; --r-sm:6px; --ease:cubic-bezier(.2,.7,.2,1);
     --font:"Hanken Grotesk",Roboto,system-ui,sans-serif;
@@ -200,7 +200,7 @@ export const styles = css`
   .card .lbl>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .card .lbl.steps{display:flex;gap:4px;overflow:visible;align-items:center}
   .card .lbl.steps button{height:28px;padding:0 10px;border-radius:999px;background:rgba(255,255,255,.12);border:1px solid var(--line);font:inherit;font-size:10px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:var(--fg-2);cursor:pointer}
-  .card .lbl.steps button.on{background:rgba(255,255,255,.9);color:#1d1d1f}
+  .card .lbl.steps button.on{background:var(--sel);color:var(--sel-fg)}
   .card .lbl.cols{display:flex;gap:6px;align-items:center;overflow:visible}
   .card .lbl.cols button{width:24px;height:24px;border-radius:50%;border:2px solid rgba(255,255,255,.35);padding:0;cursor:pointer;flex:none}
   .card .lbl.cols button.on{border-color:#fff;box-shadow:0 0 0 2px rgba(0,0,0,.25)}
@@ -231,7 +231,7 @@ export const styles = css`
   .card.climate .ctl.row .seg{height:var(--bt);padding:3px;align-items:center;margin-right:4px}
   .card.climate .ctl.row .seg button{height:100%;white-space:nowrap;padding:0 10px;font-size:calc(10 * var(--u))}
   .card.climate .ctl.row>button{width:var(--bt);height:var(--bt);flex:none;background:rgba(255,255,255,.12);border:1px solid var(--line);border-radius:999px}
-  .card.climate .ctl.row>button.on{background:rgba(255,255,255,.9);color:#1d1d1f}
+  .card.climate .ctl.row>button.on{background:var(--sel);color:var(--sel-fg)}
   .card.climate .ctl.row>button ha-icon{--mdc-icon-size:calc(16 * var(--u))}
   /* the rail: + at the top, − at the bottom, drag the filled part to set the temperature */
   .card.climate .c{right:calc(var(--rw) + var(--cp) + 12px)}
@@ -249,7 +249,7 @@ export const styles = css`
   .card.climate .lbl{font-size:13px;font-weight:500;letter-spacing:0;text-transform:none;color:var(--fg-3);margin-top:3px}
   .card .seg{display:inline-flex;border-radius:999px;background:rgba(0,0,0,.22);border:1px solid rgba(255,255,255,.08);padding:3px;width:max-content}
   .card .seg button{border:0;border-radius:999px;background:transparent;color:var(--fg-3);font:inherit;font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase;height:32px;padding:0 14px;cursor:pointer}
-  .card .seg button.on{background:rgba(255,255,255,.9);color:#1d1d1f}
+  .card .seg button.on{background:var(--sel);color:var(--sel-fg)}
   /* media: artwork fills the card, the text sits on a translucent panel on the right, transport row at the bottom */
   .card.media{grid-template-areas:"i c" ". ." "n n" "s s" "l l" ". .";grid-template-rows:max-content 1fr max-content max-content max-content 1fr;padding:var(--cp) var(--cp) 72px calc(var(--card-w) * .34 + var(--cp))}
   .card.media:not(.art):not(.appart){padding-left:var(--cp)}
@@ -264,7 +264,7 @@ export const styles = css`
   .card.media .ctl{left:calc(var(--card-w) * .34 + var(--cp));right:var(--cp);bottom:var(--cp);width:auto;display:flex;gap:6px;grid-auto-rows:auto}
   .card.media:not(.art):not(.appart) .ctl{left:var(--cp)}
   .card.media .ctl button{flex:1;height:42px;background:rgba(255,255,255,.12);border:1px solid var(--line)}
-  .card.media .ctl button.main{flex:1.6;background:rgba(255,255,255,.9);color:#1d1d1f;border-color:transparent}
+  .card.media .ctl button.main{flex:1.6;background:var(--sel);color:var(--sel-fg);border-color:transparent}
   /* media card without artwork: the running app in its brand colour */
   .card.appart{background:linear-gradient(135deg,color-mix(in srgb,var(--app,#8a8f96) 70%,#1c1c1c) 0%,color-mix(in srgb,var(--app,#8a8f96) 30%,#1c1c1c) 100%)}
   .card.appart .appi{position:absolute;left:calc(var(--card-w) * .17);top:50%;transform:translate(-50%,-50%);--mdc-icon-size:44px;opacity:.95}
@@ -300,7 +300,7 @@ export const styles = css`
   .card.appl .ctl.row{position:absolute;left:var(--cp);right:var(--cp);bottom:var(--cp);width:auto;display:flex;gap:6px;grid-auto-rows:auto}
   .card.appl .ctl.row button{height:34px;padding:0 14px;flex:none;display:inline-flex;align-items:center;gap:8px;font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase;background:rgba(255,255,255,.12);border:1px solid var(--line);border-radius:var(--r-sm)}
   .card.appl .ctl.row button ha-icon{--mdc-icon-size:16px}
-  .card.appl .ctl.row button.on{background:rgba(255,255,255,.9);color:#1d1d1f}
+  .card.appl .ctl.row button.on{background:var(--sel);color:var(--sel-fg)}
   .card.noname .n,.card.nosub .s,.card.nostate .c{display:none}
   .card.acts{padding-bottom:calc(var(--cp) + 34px + 10px)}
   .card.acts .ctl.row{position:absolute;left:var(--cp);right:var(--cp);bottom:var(--cp);width:auto;display:flex;gap:6px;grid-auto-rows:auto}
@@ -320,7 +320,7 @@ export const styles = css`
   .card.plug.hasspk{padding-right:calc(var(--cp) + 120px)}
   .card .lbl.chips{display:flex;gap:4px;align-items:center;overflow:visible}
   .card .lbl.chips button{height:28px;padding:0 10px;border-radius:999px;background:rgba(255,255,255,.12);border:1px solid var(--line);font:inherit;font-size:10px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:var(--fg-2);cursor:pointer}
-  .card .lbl.chips button.on{background:rgba(255,255,255,.9);color:#1d1d1f}
+  .card .lbl.chips button.on{background:var(--sel);color:var(--sel-fg)}
   /* with an action row, the bottom option shares the line with the buttons */
   .card.plug.appl{grid-template-areas:"i c" ". ." "s s" "n n" "l l" ". .";grid-template-rows:max-content 1fr max-content max-content max-content 1fr}
   .card.plug.appl .lbl{position:absolute;left:var(--cp);right:calc(var(--cp) + 96px);bottom:var(--cp);height:34px;align-items:center}
@@ -343,7 +343,7 @@ export const styles = css`
   .card.scenes .s button{flex:1;min-width:0;height:52px;border:1px solid var(--line);border-radius:var(--r-sm);background:rgba(255,255,255,.12);color:#fff;cursor:pointer;display:grid;place-items:center;gap:3px;padding:0 4px;align-content:center}
   .card.scenes .s button ha-icon{--mdc-icon-size:20px}
   .card.scenes .s button small{font-size:9px;font-weight:700;letter-spacing:.8px;text-transform:uppercase;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.2}
-  .card.scenes .s button.on{background:rgba(255,255,255,.9);color:#1d1d1f}
+  .card.scenes .s button.on{background:var(--sel);color:var(--sel-fg)}
   /* sub-card: a glass tile inside a card listing what comes next (agenda, weather, waste) */
   .card.hassub{padding-right:calc(var(--card-w) * .42 + 16px)}
   .card .subc{position:absolute;right:var(--cp);top:var(--cp);bottom:var(--cp);width:calc(var(--card-w) * .40);border-left:1px solid var(--line);padding-left:16px;display:flex;flex-direction:column;justify-content:center;gap:12px;overflow:hidden}
@@ -354,7 +354,7 @@ export const styles = css`
   .card.group .gtiles{display:flex;gap:6px;margin-top:10px;white-space:normal;overflow:visible}
   .card.group .gtiles button{flex:1;min-width:0;height:52px;border:1px solid var(--line);border-radius:var(--r-sm);background:rgba(255,255,255,.12);color:#fff;cursor:pointer;display:grid;place-items:center;gap:3px;padding:0 4px;align-content:center}
   .card.group .gtiles button img.ico{width:20px;height:20px}
-  .card.group .gtiles button.on{background:rgba(255,255,255,.9);color:#1d1d1f}
+  .card.group .gtiles button.on{background:var(--sel);color:var(--sel-fg)}
   .card.group .gtiles button.on img.ico{filter:invert(1)}
   .card.group .gtiles button small{font-size:9px;font-weight:700;letter-spacing:.8px;text-transform:uppercase;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.2}
   .card.group .glist{white-space:normal;display:flex;flex-direction:column;gap:6px;margin-top:8px;overflow:hidden}
@@ -443,7 +443,7 @@ export const styles = css`
   .seg.two button{justify-content:center}
   .seg button,.popup .form .f .seg button{height:34px;padding:0 13px;border:1px solid var(--line);border-radius:999px;background:rgba(255,255,255,.08);color:#fff;font:inherit;font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase;display:inline-flex;align-items:center;gap:7px;cursor:pointer;white-space:nowrap}
   .seg button ha-icon{--mdc-icon-size:15px}
-  .seg button.on,.popup .form .f .seg button.on,.settings .seg button.on{background:rgba(255,255,255,.9);color:#1d1d1f;border-color:transparent}
+  .seg button.on,.popup .form .f .seg button.on,.settings .seg button.on{background:var(--sel);color:var(--sel-fg);border-color:transparent}
   .seg button sup{font-size:8.5px;letter-spacing:.5px;opacity:.55;margin-left:-3px}
   .popup .form .f .chips{margin:0}
   .popup .act{display:grid;grid-template-columns:34px 1fr max-content;gap:12px;align-items:center;padding:8px 12px;margin-top:4px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.08);border-radius:var(--r-sm);font-size:13px;font-weight:600}
@@ -503,7 +503,7 @@ export const styles = css`
   .popup .modes.att .cnt{min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:rgba(255,255,255,.2);font-size:10px;letter-spacing:0;line-height:18px;text-align:center}
   .popup .modes.att button.on .cnt{background:rgba(0,0,0,.25)}
   .popup .modes button{border:1px solid var(--line);border-radius:999px;background:rgba(255,255,255,.08);color:#fff;font-size:12px;font-weight:700;letter-spacing:1px;text-transform:uppercase;padding:14px 0;cursor:pointer}
-  .popup .modes button.on{background:rgba(255,255,255,.9);color:#1d1d1f;border-color:transparent}
+  .popup .modes button.on{background:var(--sel);color:var(--sel-fg);border-color:transparent}
   .popup .therm{display:grid;grid-template-columns:1fr 80px 80px;gap:4px;align-items:center;margin-top:14px}
   .popup .therm button{border:1px solid var(--line);border-radius:var(--r-sm);background:rgba(255,255,255,.1);color:#fff;height:64px;cursor:pointer;display:grid;place-items:center}
   .popup .therm button img{width:18px;transform:rotate(-90deg)}
@@ -547,7 +547,7 @@ export const styles = css`
   .card.dragghost.up{box-shadow:0 1px 0 rgba(255,255,255,.08) inset,0 34px 70px rgba(0,0,0,.55);scale:1.04;rotate:-2deg}
   .ecard .x{position:absolute;top:14px;right:14px;z-index:3;width:30px;height:30px;border:1px solid var(--line);border-radius:50%;background:rgba(255,255,255,.14);color:#fff;display:grid;place-items:center;cursor:pointer}
   .ecard .x ha-icon{--mdc-icon-size:16px}
-  .ecard .x.eye{background:rgba(255,255,255,.9);color:#1d1d1f;border-color:transparent}
+  .ecard .x.eye{background:var(--sel);color:var(--sel-fg);border-color:transparent}
   .ecard .grip{position:absolute;right:var(--cp);bottom:var(--cp);height:28px;display:flex;align-items:center;color:var(--fg-3);pointer-events:none}
   .ecard .grip ha-icon{--mdc-icon-size:20px}
   .ecard .hban{position:absolute;left:0;right:0;bottom:0;z-index:3;height:36px;display:flex;align-items:center;justify-content:center;gap:8px;font-size:10px;letter-spacing:1.8px;text-transform:uppercase;font-weight:700;color:var(--fg-2);background:rgba(255,255,255,.1);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border-top:1px solid var(--line);border-radius:0 0 var(--r) var(--r);pointer-events:none;white-space:nowrap;overflow:hidden}
@@ -560,10 +560,10 @@ export const styles = css`
   .etools{position:absolute;left:var(--pad);bottom:calc(85px + var(--card-h) + 24px);z-index:3;display:flex;gap:8px}
   .etools button{display:inline-flex;align-items:center;gap:8px;height:38px;padding:0 16px 0 12px;border:1px solid var(--line);border-radius:999px;background:rgba(255,255,255,.1);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);color:#fff;font:inherit;font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase;cursor:pointer;-webkit-tap-highlight-color:transparent}
   .etools button ha-icon{--mdc-icon-size:17px}
-  .etools button i{font-style:normal;min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:rgba(255,255,255,.9);color:#1d1d1f;font-size:11px;letter-spacing:0;display:inline-grid;place-items:center;margin-right:-6px}
+  .etools button i{font-style:normal;min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:var(--sel);color:var(--sel-fg);font-size:11px;letter-spacing:0;display:inline-grid;place-items:center;margin-right:-6px}
   .etools button.none{color:var(--fg-3)}
   .etools button.none i{background:rgba(255,255,255,.14);color:var(--fg-2)}
-  .etools button.on{background:rgba(255,255,255,.9);color:#1d1d1f;border-color:transparent}
+  .etools button.on{background:var(--sel);color:var(--sel-fg);border-color:transparent}
   .popup.hidp{width:min(720px,calc(100vw - 32px))}
   .popup .hgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(calc(var(--card-w) * .55 + 20px),1fr));gap:10px;margin-top:16px}
   .popup .htile{padding:10px;border-radius:var(--r-sm);background:rgba(255,255,255,.06);border:1px solid var(--line);display:flex;flex-direction:column;gap:10px}
@@ -572,14 +572,14 @@ export const styles = css`
   .popup .hsc .card{animation:none;width:var(--card-w);height:var(--card-h)}
   .popup .htile .hl{display:flex;align-items:center;gap:8px;min-width:0}
   .popup .htile .hl b{flex:1;min-width:0;font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .popup .htile .hl button{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 12px 0 9px;border:0;border-radius:999px;background:rgba(255,255,255,.9);color:#1d1d1f;font:inherit;font-size:10px;font-weight:700;letter-spacing:1px;text-transform:uppercase;cursor:pointer;flex:none}
+  .popup .htile .hl button{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 12px 0 9px;border:0;border-radius:999px;background:var(--sel);color:var(--sel-fg);font:inherit;font-size:10px;font-weight:700;letter-spacing:1px;text-transform:uppercase;cursor:pointer;flex:none}
   .popup .htile .hl button ha-icon{--mdc-icon-size:15px}
   .banner.ebar{justify-content:flex-start;gap:12px;padding:0 var(--pad);height:58px;text-align:left}
   .banner.ebar ha-icon{--mdc-icon-size:18px;flex:none}
   .banner.ebar small{font-weight:600;color:var(--fg-3);letter-spacing:1.6px;font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
   .banner.ebar button{flex:none;white-space:nowrap;height:36px;padding:0 18px;border:1px solid var(--line);border-radius:999px;background:rgba(255,255,255,.08);color:#fff;font:inherit;font-size:12px;font-weight:700;letter-spacing:1px;text-transform:uppercase;cursor:pointer;flex:none}
   .banner.ebar .pgs{margin-left:auto}
-  .banner.ebar .done{background:rgba(255,255,255,.9);color:#1d1d1f;border-color:transparent}
+  .banner.ebar .done{background:var(--sel);color:var(--sel-fg);border-color:transparent}
   /* value card: the number where the name sits, the name under it (as on the thermostat card) */
   .card.value .s.big{grid-area:n}
   .card.value .s.big small{font-size:16px;letter-spacing:0;font-weight:600;color:var(--fg-2);margin-left:3px}
@@ -599,7 +599,7 @@ export const styles = css`
   .popup .steps{display:flex;gap:6px;align-items:center;font-size:11px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:var(--fg-3);margin:-6px 0 14px}
   .popup .steps span{display:flex;gap:6px;align-items:center}
   .popup .steps span i{width:18px;height:18px;border-radius:50%;border:1px solid var(--line);display:grid;place-items:center;font-style:normal;font-size:10px;letter-spacing:0}
-  .popup .steps span.on{color:#fff}.popup .steps span.on i{background:rgba(255,255,255,.9);color:#1d1d1f;border-color:transparent}
+  .popup .steps span.on{color:#fff}.popup .steps span.on i{background:var(--sel);color:var(--sel-fg);border-color:transparent}
   .popup .steps span.done i{background:rgba(255,255,255,.25);border-color:transparent}
   .popup .steps i.ln{width:18px;height:1px;background:var(--line)}
   .popup .sinput{display:flex;align-items:center;gap:10px;height:46px;padding:0 18px;border-radius:999px;background:rgba(255,255,255,.10);border:1px solid var(--line)}
@@ -632,7 +632,7 @@ export const styles = css`
     .btabs.edit{padding:4px 4px 4px 18px;gap:10px}
     .btabs.edit .lbl{flex:1;min-width:0;display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;color:var(--fg-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
     .btabs.edit .lbl ha-icon{--mdc-icon-size:16px;flex:none}
-    .btabs.edit a.done{width:auto;flex:none;background:rgba(255,255,255,.9);color:#1d1d1f;font-size:12px;font-weight:700;letter-spacing:1px;text-transform:uppercase;padding:0 18px}
+    .btabs.edit a.done{width:auto;flex:none;background:var(--sel);color:var(--sel-fg);font-size:12px;font-weight:700;letter-spacing:1px;text-transform:uppercase;padding:0 18px}
     .popup .pvrow{flex-direction:column;align-items:stretch}
     .popup .pvrow .pvc .card{width:100%}
   }
@@ -650,7 +650,7 @@ export const styles = css`
 
   /* one look for every choice button: the pill from the card settings (also the chip lists in popups and settings) */
   .popup .chips button,.popup .form .f .chips button,.settings .chips button,.settings .f .chips button{height:34px;padding:0 13px;border:1px solid var(--line);border-radius:999px;background:rgba(255,255,255,.08);color:#fff;font:inherit;font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase;opacity:1;display:inline-flex;align-items:center;gap:6px;cursor:pointer}
-  .popup .chips button.on,.popup .form .f .chips button.on,.settings .chips button.on,.settings .f .chips button.on{background:rgba(255,255,255,.9);color:#1d1d1f;border-color:transparent;opacity:1}
+  .popup .chips button.on,.popup .form .f .chips button.on,.settings .chips button.on,.settings .f .chips button.on{background:var(--sel);color:var(--sel-fg);border-color:transparent;opacity:1}
   .popup .chips,.settings .chips{gap:4px}
 
   .scroll{display:contents}

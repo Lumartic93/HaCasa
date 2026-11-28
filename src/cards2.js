@@ -378,7 +378,7 @@ export const cards2Styles = `
   .popup .trow .tv{font-size:20px;font-weight:700;letter-spacing:-.5px;font-variant-numeric:tabular-nums}
   .popup .trow .tb{display:flex;gap:4px}
   .popup .trow .tb button{min-width:36px;height:36px;padding:0 10px;border:1px solid var(--line);border-radius:999px;background:rgba(255,255,255,.12);color:#fff;font:inherit;font-size:12px;font-weight:700;cursor:pointer;display:grid;place-items:center}
-  .popup .trow .tb button.on{background:rgba(255,255,255,.9);color:#1d1d1f}
+  .popup .trow .tb button.on{background:var(--sel,rgba(255,255,255,.9));color:var(--sel-fg,#1d1d1f)}
   .popup .trow .tb button ha-icon{--mdc-icon-size:16px}
   /* solar bars in the accent colour */
   .card.solar .lbl.bars i.sun{background:rgba(242,182,58,.35)}

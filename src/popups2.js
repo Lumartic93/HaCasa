@@ -186,7 +186,7 @@ export const popup2Styles = `
   .popup li input.ls::-webkit-slider-thumb{width:16px;height:16px}
   .popup li input.ls::-moz-range-thumb{width:16px;height:16px}
   .popup li .st .sw{margin-left:10px;width:30px;height:30px;border:1px solid var(--line);border-radius:50%;background:rgba(255,255,255,.14);color:#fff;cursor:pointer;display:inline-grid;place-items:center;vertical-align:middle}
-  .popup li .st .sw.on{background:rgba(255,255,255,.9);color:#1d1d1f}
+  .popup li .st .sw.on{background:var(--sel,rgba(255,255,255,.9));color:var(--sel-fg,#1d1d1f)}
   .popup li .st .sw ha-icon{--mdc-icon-size:15px}
   .popup li.on .st .sw{background:rgba(0,0,0,.25);border-color:transparent}
   .popup li.on .st .sw.on{background:#fff;color:#1d1d1f}

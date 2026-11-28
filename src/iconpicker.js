@@ -152,7 +152,7 @@ export const iconPickerStyles = `
   .ipbox .ipgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:6px}
   .ipbox .ipgrid button{height:78px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;border:1px solid transparent;border-radius:var(--r-sm);background:rgba(255,255,255,.05);color:#fff;font:inherit;cursor:pointer;padding:6px 4px;min-width:0}
   .ipbox .ipgrid button:hover{background:rgba(255,255,255,.14);border-color:var(--line)}
-  .ipbox .ipgrid button.on{background:rgba(255,255,255,.9);color:#1d1d1f}
+  .ipbox .ipgrid button.on{background:var(--sel,rgba(255,255,255,.9));color:var(--sel-fg,#1d1d1f)}
   .ipbox .ipgrid button ha-icon{--mdc-icon-size:26px}
   .ipbox .ipgrid button span{font-size:10px;font-weight:500;line-height:1.2;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;opacity:.75}
   @media (max-width:900px){ .ipick{place-items:end center} .ipbox{width:100%;height:min(78vh,620px);border-radius:14px 14px 0 0} .ipbox .ipgrid{grid-template-columns:repeat(auto-fill,minmax(72px,1fr))} }
