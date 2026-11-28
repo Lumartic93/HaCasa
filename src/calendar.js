@@ -112,11 +112,11 @@ export const calendarStyles = `
   .popup .cbar{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:4px;flex-wrap:wrap}
   .popup .cnav{display:flex;align-items:center;gap:4px}
   .popup .cnav button{height:32px;min-width:32px;padding:0 10px;border:1px solid var(--line);border-radius:999px;background:rgba(255,255,255,.1);color:#fff;font:inherit;font-size:12px;font-weight:700;cursor:pointer}
-  .popup .cnav button.on{background:rgba(255,255,255,.9);color:#1d1d1f;border-color:transparent}
+  .popup .cnav button.on{background:var(--sel,rgba(255,255,255,.9));color:var(--sel-fg,#1d1d1f);border-color:transparent}
   .popup .cnav .rng{margin-left:10px;font-size:13px;font-weight:600;color:var(--fg-2)}
   .popup .cbar .seg{padding:3px}
   .popup .cbar .seg button{height:26px;padding:0 12px;font-size:11px;font-weight:700;letter-spacing:.8px;text-transform:uppercase;border:0;border-radius:999px;background:none;color:var(--fg-2);font-family:inherit;cursor:pointer}
-  .popup .cbar .seg button.on{background:rgba(255,255,255,.9);color:#1d1d1f}
+  .popup .cbar .seg button.on{background:var(--sel,rgba(255,255,255,.9));color:var(--sel-fg,#1d1d1f)}
   .popup .cwrap{display:grid;grid-template-columns:minmax(0,1fr) 230px;gap:16px;margin-top:14px;align-items:start}
   .popup .cwrap.agenda{grid-template-columns:minmax(0,1fr) 230px}
   .popup .cwgrid{border:1px solid var(--line);border-radius:var(--r);overflow:hidden;background:rgba(0,0,0,.15);--tw:40px}
