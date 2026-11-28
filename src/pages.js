@@ -5,7 +5,7 @@ import { html, nothing } from "lit";
 import { classMap } from "lit/directives/class-map.js";
 import { domain, num, isOn, unavailable, isDown, relTime } from "./util.js";
 
-import { pressDir, label, cardCfg, camStream, ico, anyIco, energyOf } from "./cards.js";
+import { pressDir, label, cardCfg, camStream, ico, anyIco, energyOf, lightCard, climateCard, coverCard, mediaCard, valueCard, isHidden } from "./cards.js";
 import { spark } from "./extras3.js";
 import { name, deviceName } from "./model.js";
 import { pendingUpdates, installUpdate } from "./features.js";
@@ -17,6 +17,10 @@ export const PAGES = {
   energie: { label: t("Energie"), sub: t("verbruik en opwek"), icon: "mdi:lightning-bolt-outline", ha: "/energy" },
   cameras: { label: t("Camera's"), sub: t("live beeld"), icon: "mdi:cctv", ha: null },
   systeem: { label: "Systeem", sub: "server, updates, netwerk", icon: "mdi:server-outline", ha: "/config/system" },
+  licht: { label: "Licht", sub: "alle Lampen nach Raum", icon: "mdi:lightbulb-group-outline", ha: null },
+  klima: { label: "Klima", sub: "Heizung und Temperaturen nach Raum", icon: "mdi:thermometer", ha: null },
+  beschattung: { label: "Beschattung", sub: "Rollläden und Raffstores nach Raum", icon: "mdi:blinds", ha: null },
+  medien: { label: "Medien", sub: "Fernseher und Lautsprecher nach Raum", icon: "mdi:television-play", ha: null },
 };
 
 const sec = (title, cards, meta = "") => cards.length ? html`<section class="sec"><h3>${title}${meta ? html`<b>${meta}</b>` : nothing}</h3><div class="cgrid">${cards}</div></section>` : nothing;
@@ -29,7 +33,7 @@ const card = (p, { n, s, lbl = "", icon, on = false, dim = false, tap = null, ho
 
 export function renderPage(p, key) {
   const def = PAGES[key];
-  const page = { automatiseringen: automations, sensoren: sensors, energie: energy, cameras: cameras, systeem: system }[key](p);
+  const page = { automatiseringen: automations, sensoren: sensors, energie: energy, cameras: cameras, systeem: system, licht: catPage("licht"), klima: catPage("klima"), beschattung: catPage("beschattung"), medien: catPage("medien") }[key](p);
   return html`<section class="page">
     <header class="phead">
       <div><div class="peb">${t("Meer")}<i class="dt"></i>${page.sub}</div><h1>${t(def.label)}</h1>${page.head || nothing}</div>
@@ -38,6 +42,19 @@ export function renderPage(p, key) {
     ${page.body}
   </section>`;
 }
+
+/* ---------- Kategorien der Startseite: dieselben Karten wie in den Räumen, nach Raum gruppiert ---------- */
+const catPage = key => p => {
+  const vis = e => !isHidden(p, e.id);
+  const per = r => key === "licht" ? r.ents.lights.filter(vis).map(e => lightCard(p, e))
+    : key === "beschattung" ? r.ents.covers.filter(vis).map(e => coverCard(p, e))
+    : key === "medien" ? r.ents.media.filter(vis).map(e => mediaCard(p, e))
+    : [...r.ents.climate.filter(vis).map(e => climateCard(p, p.hass.states[e.id] || e.state, r.name)), ...(r.ents.climate.length ? [] : r.ents.temp.filter(vis).slice(0, 1).map(e => valueCard(p, e)))];
+  const secs = p.rooms.map(r => ({ r, c: per(r) })).filter(x => x.c.length);
+  const n = secs.reduce((a, x) => a + x.c.length, 0);
+  const subs = { licht: `${p.home?.lightsOn?.length ?? 0} von ${p.home?.lights?.length ?? 0} an`, klima: `${n} in ${secs.length} Räumen`, beschattung: `${n} in ${secs.length} Räumen`, medien: `${n} Geräte` };
+  return { sub: subs[key], body: secs.length ? secs.map(x => sec(x.r.name, x.c)) : html`<div class="empty">Nichts gefunden</div>` };
+};
 
 /* ---------- shared pieces for the overview pages: KPI tiles, blocks with rows, filter pills ---------- */
 const kpi = ({ icon, svg, em = "", v, unit = "", n = "", on = false, bar = null, spark: sp = null, tap = null }) => html`<div class=${classMap({ kpi: true, on })} @click=${tap}>
