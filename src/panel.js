@@ -25,7 +25,7 @@ import { airCard } from "./cards2.js";
 import { deviceName } from "./model.js";
 import { BASE, TAG, icon, slug, isOn, unavailable, isDown, comfort, humidityText, greeting, clock, relTime, navigate, num, sinceText } from "./util.js";
 import { ghost, tw, afterRender, setMotion } from "./motion.js";
-import { renderNovaHome, novaStyles } from "./novahome.js";
+import { renderNovaHome, novaStyles, roomIcon } from "./novahome.js";
 import { novaTheme } from "./novatheme.js";
 import { renderNovaRoom, novaRoomStyles } from "./novaroom.js";
 
@@ -560,7 +560,7 @@ class HacasaNova extends LitElement {
   /** phone room picker: a sheet above the bottom bar (outside the top nav, so no stacking context can clip it). Floors top to bottom as headings, rooms as a two-column grid. */
   renderRoomSheet(room) {
     const groups = this.floorGroups.length > 1 ? [...this.floorGroups].reverse() : [{ id: "_all", name: "", rooms: this.rooms }];
-    const pick = r => html`<a class=${classMap({ active: room?.id === r.id })} @click=${() => this.go(r)}>${r.name}</a>`;
+    const pick = r => html`<a class=${classMap({ active: room?.id === r.id })} @click=${() => this.go(r)}><span class="ri">${roomIcon(this, r)}</span><span class="rn">${r.name}</span></a>`;
     return html`<div class="rscrim"></div>
       <div class="rsheet pill">${groups.map(g => html`<section>${g.name ? html`<h3>${g.name}</h3>` : nothing}<div class="rg">${g.rooms.map(pick)}</div></section>`)}</div>`;
   }

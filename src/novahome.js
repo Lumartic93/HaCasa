@@ -24,7 +24,7 @@ export const CATS = [
 const ROOM_ICONS = [[/wohn|living|lounge/i, "sofa"], [/schlaf|bed|kinder/i, "bed"], [/küche|kuche|kitchen/i, "kitchen"], [/büro|buro|office|arbeits/i, "desk"],
   [/bad|bath|dusche/i, "bath"], [/wc|toilet/i, "toilet"], [/garage/i, "garage"], [/flur|diele|treppe|hall|stair/i, "stairs"], [/garten|terrasse|wintergarten|balkon/i, "plant"],
   [/keller|heizung|technik|hwr|wasch/i, "washing_machine"], [/werkstatt/i, "key"], [/tür|tur|eingang|door/i, "door"], [/ankleide|dress/i, "shapes"], [/netzwerk|server/i, "router"], [/tv|kino/i, "tv"]];
-const roomIcon = (p, r) => { const a = p.hass.areas?.[r.id]; if (a?.icon) return html`<ha-icon icon=${a.icon}></ha-icon>`; return ni((ROOM_ICONS.find(([re]) => re.test(r.name)) || [0, "home"])[1]); };
+export const roomIcon = (p, r) => { const a = p.hass.areas?.[r.id]; if (a?.icon) return html`<ha-icon icon=${a.icon}></ha-icon>`; return ni((ROOM_ICONS.find(([re]) => re.test(r.name)) || [0, "home"])[1]); };
 
 /** Hausakku: aus den Energie-Einstellungen, sonst ein Batterie-Sensor, der nach Speicher aussieht */
 function houseBattery(p) {
