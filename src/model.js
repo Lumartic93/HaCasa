@@ -30,7 +30,7 @@ function wasteDate(s) {
   if (/^\d{8}$/.test(sd)) return `${sd.slice(0, 4)}-${sd.slice(4, 6)}-${sd.slice(6, 8)}`;
   for (const v of [a.Sorted_date, a.date, s.state]) {
     if (!v) continue;
-    const m = String(v).match(/(\d{1,2})-(\d{1,2})-(\d{4})/); if (m) return `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`;
+    const m = String(v).match(/(\d{1,2})[-./](\d{1,2})[-./](\d{4})/); if (m) return `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`;
     if (!isNaN(new Date(v))) return String(v).slice(0, 10);
   }
   return null;
