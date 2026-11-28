@@ -217,6 +217,13 @@ export const novaRoomStyles = css`
     .nl .bb i{position:absolute;left:14px;bottom:8px;height:3px;border-radius:2px;width:calc((100% - 28px) * var(--b) / 100);background:linear-gradient(90deg,var(--tan),var(--tan2))}
     .nr-moods + .nr-lights,.nr-moods + .nr-strip{margin-top:12px}
     .scroll.nova .nr-strip{margin-top:14px}
+    .rsheet .rg a{gap:10px;padding:0 10px 0 7px;min-width:0}
+    .rsheet .rg a .ri{width:32px;height:32px;border-radius:50%;background:rgba(196,172,136,.14);color:#c4ac88;display:grid;place-items:center;flex:none}
+    .rsheet .rg a .ri .ni,.rsheet .rg a .ri ha-icon{width:17px;height:17px;--mdc-icon-size:17px}
+    .rsheet .rg a .rn{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    :host([nv]) .rsheet h3{text-transform:none;letter-spacing:0;font-size:13px;font-weight:600;color:#c4ac88}
+    :host([nv]) .rsheet .rg a.active{background:#29241f;box-shadow:0 0 0 1px rgba(196,172,136,.4) inset}
+    :host([nv]) .rsheet .rg a.active .ri{background:#c4ac88;color:#1b1612}
     .nr-empty{margin-top:24px;color:var(--t2);font-size:14px}
   }
 `;
