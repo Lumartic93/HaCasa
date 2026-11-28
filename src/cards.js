@@ -122,7 +122,7 @@ export const label = (p, e) => cardCfg(p, e.id).name || name(p.hass, e);
 export const isHidden = (p, id) => !!cardCfg(p, id).hidden;
 export const icoFor = (p, id, mdi, svg) => uico(cardCfg(p, id).icon, mdi, svg);
 /** tap/hold wiring honouring the per-card "tap" override: toggle (default) or popup */
-const toggleOrPopup = (p, id, toggle, popup) => pressFor(p, id, toggle, popup);
+export const toggleOrPopup = (p, id, toggle, popup) => pressFor(p, id, toggle, popup);
 
 /** small centred dot between two parts of a line */
 export const dot = () => html`<i class="dt"></i>`;
@@ -188,7 +188,7 @@ export function lightLane(mode, caps, cfg, st, call) {
 }
 /** warm / neutral / cool white for a light in colour-temperature mode */
 function ctWord(s) { const k = s?.attributes?.color_temp_kelvin; if (!k || s.attributes.color_mode !== "color_temp") return ""; return k < 3300 ? t("warm wit") : k < 5000 ? t("neutraal wit") : t("koel wit"); }
-function lightIcon(s) {
+export function lightIcon(s) {
   const n = (s?.attributes?.friendly_name || "").toLowerCase();
   if (/plafond|ceiling|pendel|hang|spot/.test(n)) return "pendent";
   return "lamp";
