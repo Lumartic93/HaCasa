@@ -732,3 +732,5 @@ class HacasaNova extends LitElement {
 if (!customElements.get(TAG)) customElements.define(TAG, HacasaNova);
 import "./card.js";
 import "./iconset.js";
+import { watchUpdates } from "./autoupdate.js";
+watchUpdates(import.meta.url);

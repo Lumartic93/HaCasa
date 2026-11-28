@@ -9,6 +9,7 @@
 import * as esbuild from "esbuild";
 import { copyFileSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { createHash } from "node:crypto";
 
 const watch = process.argv.includes("--watch");
 const dev = process.argv.includes("--dev");
@@ -16,6 +17,7 @@ const local = watch || process.argv.includes("--local");
 const pkg = JSON.parse(readFileSync("package.json", "utf8"));
 const version = pkg.version + (dev ? "-dev" : "");
 const outdir = dev ? "dist-dev" : local ? "dev/build" : "dist";
+const BUILD_PH = "HCNBUILD0000";   // 12 characters, replaced by the build hash after bundling
 const name = dev ? "hacasa-nova-dev" : "hacasa-nova";
 mkdirSync(outdir, { recursive: true });
 mkdirSync("dev/build", { recursive: true });
@@ -67,6 +69,10 @@ const stamp = {
   setup(build) {
     build.onEnd(result => {
       if (result.errors.length) return;
+      // build hash = hash of the bundle with the placeholder still in it, written into the banner and the code
+      // (src/autoupdate.js compares the two to spot a newer install); deterministic, so the same code gives the same hash
+      const out = `${outdir}/${name}.js`, code = readFileSync(out, "utf8");
+      if (!watch) writeFileSync(out, code.split(BUILD_PH).join(createHash("sha256").update(code).digest("hex").slice(0, 12)));
       const v = Date.now().toString(36);
       writeFileSync(`${outdir}/version.json`, JSON.stringify({ v, version, built: new Date().toISOString() }));
       if (outdir === "dist") copyFileSync(`dist/${name}.js`, `dev/build/${name}.js`);
@@ -77,7 +83,7 @@ const stamp = {
 
 const ctx = await esbuild.context({
   entryPoints: ["src/panel.js"],
-  define: { __VERSION__: JSON.stringify(version), __SUFFIX__: JSON.stringify(dev ? "-dev" : "") },
+  define: { __VERSION__: JSON.stringify(version), __BUILD__: JSON.stringify(BUILD_PH), __SUFFIX__: JSON.stringify(dev ? "-dev" : "") },
   bundle: true,
   format: "esm",
   target: "es2020",
@@ -85,7 +91,7 @@ const ctx = await esbuild.context({
   sourcemap: watch ? "inline" : false,
   outfile: `${outdir}/${name}.js`,
   legalComments: "eof",
-  banner: { js: `/*! HaCasa Nova ${version} · MIT · https://github.com/damianeickhoff/HaCasa */` },
+  banner: { js: `/*! HaCasa Nova ${version} build ${BUILD_PH} · MIT · https://github.com/damianeickhoff/HaCasa */` },
   plugins: [icons, langs, mdi, stamp],
 });
 
