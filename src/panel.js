@@ -78,7 +78,7 @@ class HacasaNova extends LitElement {
     this.addEventListener("pointerdown", this._swipeDown); this.addEventListener("pointerup", this._swipeUp);
     // floor dropdown: a tap anywhere else closes it
     this.addEventListener("pointerdown", e => { if (this.navFloor != null && !this.drawer && !e.composedPath().some(el => el.classList?.contains("fl"))) this.navFloor = null; });
-    this.addEventListener("pointerdown", e => { if (this.drawer && !e.composedPath().some(el => el.classList?.contains("links") || el.classList?.contains("rtab"))) this.drawer = false; });
+    this.addEventListener("pointerdown", e => { if (this.drawer && !e.composedPath().some(el => el.classList?.contains("links") || el.classList?.contains("rtab") || el.classList?.contains("rsheet"))) this.drawer = false; });
   }
   disconnectedCallback() { super.disconnectedCallback(); clearTimeout(this._userRetry); if (this.userConfig === undefined) this._userLoaded = false; clearInterval(this._clock); clearInterval(this._ticker); clearInterval(this._idleT); removeEventListener("keydown", this._onKey); removeEventListener("resize", this._onResize); this._mq?.removeEventListener("change", this._onResize); if (this._onHash) removeEventListener("hashchange", this._onHash); for (const ev of ["pointerdown", "pointermove", "keydown", "wheel", "touchstart"]) removeEventListener(ev, this._activity); this._unsubNotif?.(); }
   wake() { this.idle = false; this._lastActivity = Date.now(); }
@@ -507,6 +507,7 @@ class HacasaNova extends LitElement {
           <button class="menu" title=${t("Menu")} @click=${() => { this.drawer = !this.drawer; this.navFloor = this.drawer ? this.floorOf(room) : null; }}><img src=${icon(this.drawer ? "close" : "menu")} alt="menu"></button>
           ${this.searchOpen && !this.settings ? searchBar(this) : nothing}` : nothing}
       </nav>
+      ${phone && this.drawer && this.config.phoneNav !== "top" && !this.edit ? this.renderRoomSheet(room) : nothing}
       ${phone && (this.config.phoneNav !== "top" || this.edit) ? this.renderBottomNav(room, isPage) : nothing}
       ${keyed(this.settings ? "settings" : this.page || (room ? room.id : "home"), this.settings ? renderSettings(this) : this.page ? renderPage(this, this.page) : room ? this.renderRoom(room) : this.renderHome(h))}
       ${this.hass.connected === false ? html`<div class="offline"><ha-icon icon="mdi:lan-disconnect"></ha-icon>${t("Geen verbinding met Home Assistant")}</div>` : nothing}
@@ -550,8 +551,16 @@ class HacasaNova extends LitElement {
       <button class=${classMap({ sbtn: true, on: srch })} title=${t("Zoeken")} @click=${toggleSearch}><img src=${icon(srch ? "close" : "search")} alt=""></button>
     </div>`;
   }
+  /** phone room picker: a sheet above the bottom bar (outside the top nav, so no stacking context can clip it). Floors top to bottom as headings, rooms as a two-column grid. */
+  renderRoomSheet(room) {
+    const groups = this.floorGroups.length > 1 ? [...this.floorGroups].reverse() : [{ id: "_all", name: "", rooms: this.rooms }];
+    const pick = r => html`<a class=${classMap({ active: room?.id === r.id })} @click=${() => this.go(r)}>${r.name}</a>`;
+    return html`<div class="rscrim"></div>
+      <div class="rsheet pill">${groups.map(g => html`<section>${g.name ? html`<h3>${g.name}</h3>` : nothing}<div class="rg">${g.rooms.map(pick)}</div></section>`)}</div>`;
+  }
   /** navigation: one pill per room, or (config.navMode "floors") one per floor with a room dropdown — hover on desktop, tap on touch/mobile */
   renderLinks(room, isPage) {
+    if (matchMedia("(max-width:900px)").matches && this.config.phoneNav !== "top") return nothing;   // phone: the room sheet (renderRoomSheet) replaces the pill row
     if (this.searchOpen && !this.drawer && !matchMedia("(max-width:900px)").matches) return html`<div class="links pill srch">${searchBar(this)}</div>`;
     const more = html`<a class=${classMap({ more: true, active: !!isPage })} @click=${() => this.openPopup({ type: "more" })}>${t("Meer")}</a><span class="sep"></span><a class=${classMap({ search: true, active: !!this.searchOpen })} title=${t("Zoeken")} @click=${() => { this.searchOpen = !this.searchOpen; if (!this.searchOpen) this.search = ""; }}><img class="ico" src=${icon("search")} alt=""></a>`;
     const groups = this.config.navMode === "floors" ? this.floorGroups : [];

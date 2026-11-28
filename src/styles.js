@@ -654,6 +654,19 @@ export const styles = css`
   .popup .chips,.settings .chips{gap:4px}
 
   .scroll{display:contents}
+  /* phone room sheet: sits above the bottom bar, scrolls on its own, dims the page behind it */
+  .rscrim{display:none}
+  .rsheet{display:none}
+  @media (max-width:900px){
+    .rscrim{display:block;position:fixed;inset:0;z-index:39;background:rgba(0,0,0,.35);animation:fadeIn .2s ease-out both}
+    .rsheet{display:block;position:fixed;z-index:40;left:var(--pad);right:var(--pad);bottom:calc(78px + var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)));max-height:min(62dvh,calc(100dvh - 160px));overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:none;padding:8px 8px 10px;border-radius:var(--r);background:rgba(28,28,32,.72);backdrop-filter:blur(28px) saturate(1.3);-webkit-backdrop-filter:blur(28px) saturate(1.3);animation:upT .2s var(--ease) both}
+    .rsheet::-webkit-scrollbar{display:none}
+    .rsheet h3{margin:10px 10px 6px;font-size:11px;font-weight:700;letter-spacing:1.6px;text-transform:uppercase;color:var(--fg-3)}
+    .rsheet section:first-child h3{margin-top:4px}
+    .rsheet .rg{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+    .rsheet .rg a{display:flex;align-items:center;min-height:44px;padding:0 14px;border-radius:var(--r-sm);font-size:15px;font-weight:600;color:var(--fg-2);cursor:pointer;-webkit-tap-highlight-color:transparent}
+    .rsheet .rg a.active{background:rgba(255,255,255,.22);color:#fff;font-weight:700}
+  }
   /* ===== tablet portrait & phone ===== */
   @media (max-width:900px){
     :host(.in-card){position:relative;height:100%}
@@ -829,7 +842,7 @@ export const styles = css`
     .empty{position:static;padding:0 var(--pad) 40px}
     .page,.settings{position:static;flex:1;min-height:0;overflow:auto;padding-top:calc(88px + var(--safe-area-inset-top, env(safe-area-inset-top, 0px)));padding-bottom:calc(90px + var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)))}
     /* whole page scrolls (title + cards); only the nav pills and the bottom bar stay put. Content fades out below the pills and in above the bottom bar. */
-    :host{--navb:calc(66px + var(--safe-area-inset-top, env(safe-area-inset-top, 0px)));--botb:calc(64px + var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)));--scrollmask:linear-gradient(to bottom,transparent var(--navb),#000 calc(var(--navb) + 20px),#000 calc(100% - var(--botb) - 30px),transparent calc(100% - var(--botb)))}
+    :host{--navb:calc(66px + var(--safe-area-inset-top, env(safe-area-inset-top, 0px)));--botb:calc(64px + var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)));--scrollmask:linear-gradient(to bottom,transparent calc(var(--navb) + 10px),#000 calc(var(--navb) + 38px),#000 calc(100% - var(--botb) - 30px),transparent calc(100% - var(--botb)))}
     :host([island]){--navb:calc(var(--safe-area-inset-top, env(safe-area-inset-top, 0px)) - 8px)}
     .scroll{position:absolute;inset:0;display:flex;flex-direction:column;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:none;-webkit-mask-image:var(--scrollmask);mask-image:var(--scrollmask)}
     .scroll::-webkit-scrollbar{display:none}
