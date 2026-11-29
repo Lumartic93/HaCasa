@@ -85,11 +85,23 @@ function catInfo(p, h, key) {
   return null;
 }
 
+/** läuft in diesem Raum gerade etwas? Licht an, Schalter/Steckdose an, Medien laufen, Ventilator, Sauger, Gerät mit Leistung */
+function roomActive(p, r) {
+  const e = r.ents, on = x => isOn(x.state) && !unavailable(x.state);
+  if (r.lightsOn > 0) return true;
+  if (e.switches.some(on) || e.fans.some(on) || e.humidifiers.some(on)) return true;
+  if (e.media.some(x => ["playing", "on", "buffering"].includes(x.state?.state))) return true;
+  if (e.vacuums.some(x => ["cleaning", "returning"].includes(x.state?.state))) return true;
+  return e.appliances.some(a => (a.switch && on(a.switch)) || (num(a.power?.state?.state) ?? 0) > 5);
+}
+
 function areas(p, h) {
   const tab = p.novaTab || "rooms";
   const set = v => { p.novaTab = v; try { localStorage.setItem("hcn-novatab", v); } catch {} p.requestUpdate(); };
-  const rooms = p.rooms.map(r => html`<button class=${classMap({ "nh-tile": true, on: r.lightsOn > 0 })} @click=${() => p.go(r)}>
-    ${r.lightsOn ? html`<i class="lt"></i>` : nothing}${r.temp != null ? html`<em>${Math.round(r.temp)}°</em>` : nothing}${roomIcon(p, r)}<span>${r.name}</span></button>`);
+  // Räume, in denen gerade ein Licht oder Gerät läuft, stehen vorne (sonst bleibt die eingestellte Reihenfolge)
+  const act = p.rooms.map(r => ({ r, a: roomActive(p, r) })), sorted = [...act.filter(x => x.a), ...act.filter(x => !x.a)];
+  const rooms = sorted.map(({ r, a }) => html`<button class=${classMap({ "nh-tile": true, on: a })} @click=${() => p.go(r)}>
+    ${a ? html`<i class="lt"></i>` : nothing}${r.temp != null ? html`<em>${Math.round(r.temp)}°</em>` : nothing}${roomIcon(p, r)}<span>${r.name}</span></button>`);
   const cats = CATS.map(c => ({ ...c, i: catInfo(p, h, c.key) })).filter(c => c.i).map(c => html`<button class=${classMap({ "nh-tile": true, cat: true, on: c.i.on })} @click=${() => p.goPath("__" + c.key + "__")}>
     ${c.i.on ? html`<i class="lt"></i>` : nothing}${ni(c.icon)}<span>${c.label}</span><small>${c.i.s}</small></button>`);
   return html`<div class="nh-h"><b>Bereiche</b><div class="nh-seg">
