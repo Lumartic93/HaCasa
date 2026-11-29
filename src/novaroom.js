@@ -173,6 +173,7 @@ export const novaRoomStyles = css`
     .nr-lights{flex:none;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}
     .nr-moods + .nr-lights,.nr-moods + .nr-strip{margin-top:12px}
     .scroll.nova .nr-strip{margin-top:14px}
+    .nr-tabs + .nr-strip,.nr-tabs + .nr-lights,.nr-tabs + .nr-empty{margin-top:14px!important}
     .rsheet .rg a{gap:10px;padding:0 10px 0 7px;min-width:0}
     .rsheet .rg a .ri{width:32px;height:32px;border-radius:50%;background:rgba(196,172,136,.14);color:#c4ac88;display:grid;place-items:center;flex:none}
     .rsheet .rg a .ri .ni,.rsheet .rg a .ri ha-icon{width:17px;height:17px;--mdc-icon-size:17px}

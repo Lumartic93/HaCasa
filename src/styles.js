@@ -235,6 +235,7 @@ export const styles = css`
   .card.climate .ctl.row>button ha-icon{--mdc-icon-size:calc(16 * var(--u))}
   /* the rail: + at the top, − at the bottom, drag the filled part to set the temperature */
   .card.climate .c{right:calc(var(--rw) + var(--cp) + 12px)}
+  .card.climate.norail{padding-right:var(--cp)} .card.climate.norail .c{right:var(--cp)}
   .card.climate .rail{position:absolute;top:var(--cp);bottom:var(--cp);right:var(--cp);width:var(--rw);border-radius:999px;background:rgba(0,0,0,.2);border:1px solid rgba(255,255,255,.08);touch-action:none;user-select:none;overflow:hidden}
   .card.climate .rail i{position:absolute;left:3px;right:3px;bottom:3px;height:calc(var(--v) * 1%);border-radius:999px;background:rgba(255,255,255,.22);pointer-events:none;transition:height .15s}
   .card.climate .rail b::after{content:attr(data-v)}
@@ -746,6 +747,7 @@ export const styles = css`
     .card.climate{--bt:26px;--rw:34px;padding-right:calc(var(--rw) + var(--cp) + 10px);padding-bottom:var(--cp)}
     .card.climate .ctl.row{display:none}
     .card.climate .c{right:calc(var(--rw) + var(--cp) + 8px)}
+    .card.climate.norail{padding-right:var(--cp)} .card.climate.norail .c{right:var(--cp)}
     .card.climate .rail em{display:none}
     .card.climate .rail b{font-size:9px}
     .pills{gap:6px;margin-top:10px}
