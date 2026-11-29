@@ -142,6 +142,14 @@ export function makeHass(onChange) {
   add("script.good_night", null, "off", { friendly_name: "Good night", icon: "mdi:weather-night" });
   add("binary_sensor.doorbell", "hallway", "off", { friendly_name: "Doorbell", device_class: "occupancy" });
   add("sensor.processor_use", null, "23", { friendly_name: "Processor use", unit_of_measurement: "%", icon: "mdi:cpu-64-bit" });
+  // Wärmepumpe (Wolf CHA über ISM7) und PV-Tageszähler für die Klima- und Energie-Seite
+  add("sensor.wp_cha_270050_betriebsart_heizgeraet", null, "Heizbetrieb", { friendly_name: "Betriebsart Heizgerät" });
+  add("sensor.wp_cha_270006_kesseltemperatur", null, "35.7", { friendly_name: "Kesseltemperatur", unit_of_measurement: "°C", device_class: "temperature" });
+  add("sensor.wp_cha_270009_ruecklauftemperatur", null, "34.2", { friendly_name: "Rücklauftemperatur", unit_of_measurement: "°C", device_class: "temperature" });
+  add("sensor.wp_cha_270005_aussentemperatur", null, "0.5", { friendly_name: "Außentemperatur", unit_of_measurement: "°C", device_class: "temperature" });
+  add("sensor.wp_cha_270046_heizleistung", null, "3.6", { friendly_name: "Heizleistung", unit_of_measurement: "kW" });
+  add("sensor.wp_cha_270049_leistungsaufnahme_wp_ehz", null, "0.7", { friendly_name: "Leistungsaufnahme", unit_of_measurement: "kW" });
+  add("sensor.pv_erzeugung_heute", null, "2.01", { friendly_name: "PV Erzeugung heute", unit_of_measurement: "kWh", device_class: "energy", state_class: "total_increasing" });
   add("sensor.processor_temperature", null, "48.2", { friendly_name: "Processor temperature", unit_of_measurement: "°C", device_class: "temperature" });
   add("sensor.memory_use_percent", null, "61", { friendly_name: "Memory use (percent)", unit_of_measurement: "%" });
   add("sensor.disk_use_percent", null, "88", { friendly_name: "Disk use (percent) /", unit_of_measurement: "%" });

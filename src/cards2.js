@@ -216,6 +216,13 @@ export function timersPopup(p, wrap, li, modes) {
 /* =========================================================== solar & battery =========================================================== */
 const enCfg = p => p.config.home?.energy || {};
 export const solarReady = p => !!st(p, enCfg(p).solar);
+/** Tageszähler der PV-Erzeugung: der in den Einstellungen gewählte, sonst ein kWh-Sensor wie „PV Erzeugung heute“ (Summe vor Einzelanlagen) */
+export function solarTodayId(p) {
+  const id = enCfg(p).solarToday; if (st(p, id)) return id;
+  const c = Object.values(p.hass.states).filter(s => domain(s.entity_id) === "sensor" && s.attributes.unit_of_measurement === "kWh" && /pv|solar|zon/i.test(s.entity_id) && /heute|today|daily|vandaag/i.test(s.entity_id));
+  const score = s => (/gesamt|total|erzeugung|production|yield/i.test(s.entity_id) ? 2 : 0) - (/batter|export|import|netz|grid/i.test(s.entity_id) ? 3 : 0);
+  return c.sort((a, b) => score(b) - score(a))[0]?.entity_id || null;
+}
 /** power sensors in W (kW sensors are scaled) */
 const watts = (p, id) => { const s = st(p, id), v = num(s?.state); return v == null ? null : s.attributes.unit_of_measurement === "kW" ? v * 1000 : v; };
 /** what flows where: solar, house, grid (positive = import), battery (positive = charging) */
@@ -388,6 +395,10 @@ export const cards2Styles = `
   @media (max-width:900px){
     .card.people .lbl{display:none}
     .card.people .s span{width:34px;height:34px;font-size:12px}
+    /* Handy: Name neben die Bewertung, Symbol und Ratschlag weg, damit die vier Werte unten Platz haben */
+    .card.air{grid-template-areas:"n c" ". ." ". ." ". ." ". ." ". ."}
+    .card.air .i,.card.air .s{display:none}
+    .card.air .n{align-self:center;margin:0}
     .card.air .lbl.gauges b{font-size:12px}
     .card.air .lbl.gauges small{font-size:7px}
     .card.ev{padding-right:calc(var(--cp) + 52px)}

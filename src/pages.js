@@ -11,6 +11,8 @@ import { name, deviceName } from "./model.js";
 import { pendingUpdates, installUpdate } from "./features.js";
 import { pickNet, netCard, etaText } from "./extras3.js";
 import { tempTile } from "./temptile.js";
+import { heatPump, heatPumpCard } from "./heatpump.js";
+import { solarTodayId } from "./cards2.js";
 
 export const PAGES = {
   automatiseringen: { label: t("Automatiseringen"), sub: t("aan, uit en fouten"), icon: "mdi:robot-outline", ha: "/config/automation/dashboard" },
@@ -73,7 +75,8 @@ function klimaPage(p, vis) {
   }
   const rooms = new Set(p.rooms.filter(r => r.ents.climate.some(vis) || r.ents.temp.some(vis)).map(r => r.id)).size;
   const sub = [th.length ? `${th.length} ${th.length === 1 ? "Thermostat" : "Thermostate"}` : "", ts.length ? `${ts.length} ${ts.length === 1 ? "Sensor" : "Sensoren"}` : "", rooms ? `${rooms} ${rooms === 1 ? "Raum" : "Räume"}` : ""].filter(Boolean).join(" · ");
-  return { sub, body: th.length || ts.length ? [sec("Thermostate", th), sec("Temperatursensoren", ts, "Letzte 24 Stunden")] : html`<div class="empty">Nichts gefunden</div>` };
+  const hp = heatPump(p);
+  return { sub, body: th.length || ts.length || hp ? [hp ? html`<section class="sec hp"><div class="cgrid">${heatPumpCard(p, hp)}</div></section>` : nothing, sec("Thermostate", th), sec("Temperatursensoren", ts, "Letzte 24 Stunden")] : html`<div class="empty">Nichts gefunden</div>` };
 }
 
 /* ---------- shared pieces for the overview pages: KPI tiles, blocks with rows, filter pills ---------- */
@@ -86,6 +89,7 @@ const srow = ({ icon, svg, raw = false, name: n, sub = "", tr = nothing, val = n
 const sblock = (title, rows, meta = "") => rows.length ? html`<div class="sblk"><h3>${title}${meta ? html`<b>${meta}</b>` : nothing}</h3>${rows}</div>` : nothing;
 const pillbar = (list, cur, set) => html`<div class="ppills">${list.map(([k, l, icon, svg, n]) => html`<button class=${classMap({ on: cur === k })} @click=${() => set(k)}>${ico(icon, svg)}${n != null ? `${n} ${l}` : l}</button>`)}</div>`;
 const hbars = (rows, max, cls = "") => html`<div class="hbars">${rows.map(r => html`<i class=${classMap({ now: r.t.getHours() === new Date().getHours(), [cls]: !!cls })} style="height:${Math.max(3, (r.v || 0) / (max || 1) * 100)}%" title="${r.t.getHours()}:00 · ${(r.v || 0).toFixed(2)}"></i>`)}</div>`;
+const fmtEur = v => v == null ? "–" : v.toLocaleString(locale(), { style: "currency", currency: "EUR", minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const fmt = (v, d = 1) => v == null ? "–" : v.toLocaleString(locale(), { maximumFractionDigits: d });
 
 /* ---------- automations: errors first, then a block per area with a toggle per row ---------- */
@@ -117,10 +121,13 @@ function automations(p) {
 
 /* ---------- energy: tiles, an hourly chart of use and solar, consumers now and per device today ---------- */
 function energy(p) {
-  const en = p.home.energy, st = p.hass.states, price = num(p.config.home?.energy?.price);
+  // Festpreis: der in den Einstellungen eingetragene, sonst 0,26 €/kWh (Stromtarif ohne Einspeisevergütung)
+  const en = p.home.energy, st = p.hass.states, price = num(p.config.home?.energy?.price) ?? 0.26;
   const val = s => s && num(s.state) != null ? num(s.state) : null;
   const eh = p.energyHist || {}; if (en.today && (!eh.at || Date.now() - eh.at > 10 * 60000)) p.loadEnergyToday();
-  const use = eh.use || [], sun = eh.sun || [], max = Math.max(...use.map(r => r.v || 0), ...sun.map(r => r.v || 0), 0.001);
+  const sid = solarTodayId(p), solarKwh = sid ? num(st[sid]?.state) : null, retKwh = eh.sun?.length ? eh.sun.reduce((a, r) => a + (r.v || 0), 0) : null;
+  const own = solarKwh > 0 && retKwh != null ? Math.max(0, Math.min(1, 1 - retKwh / solarKwh)) : null;
+  const use = eh.use || [], sun = eh.sol?.length ? eh.sol : eh.sun || [], max = Math.max(...use.map(r => r.v || 0), ...sun.map(r => r.v || 0), 0.001);
   // consumers only, as in the energy popup: not the house meter, the solar or the home battery set under Settings → Energy, nothing at or below 0 W
   const ecfg = p.config.home?.energy || {}, skip = new Set([en.power?.entity_id, ecfg.solar, ecfg.batteryPower].filter(Boolean));
   const watts = Object.values(st).filter(s => domain(s.entity_id) === "sensor" && s.attributes.unit_of_measurement === "W" && num(s.state) > 0 && !skip.has(s.entity_id) && !p.hass.entities?.[s.entity_id]?.hidden).sort((a, b) => num(b.state) - num(a.state));
@@ -128,9 +135,10 @@ function energy(p) {
   const kpis = [
     kpi({ icon: "mdi:flash-outline", svg: "electric", em: t("Nu"), v: en.power ? fmt(val(en.power), 0) : "–", unit: "W", n: eh.peak ? t("piek vandaag {w} W om {t}", { w: fmt(eh.peak.v, 0), t: eh.peak.t }) : "", on: !!en.power, spark: nowH, tap: en.power ? () => p.moreInfo(en.power.entity_id) : null }),
     kpi({ icon: "mdi:home-import-outline", svg: "home", em: t("Verbruik"), v: fmt(val(en.today)), unit: "kWh", n: t("vandaag"), bar: eh.total ? Math.min(100, val(en.today) / Math.max(eh.total, 1) * 100) : null, tap: en.today ? () => p.moreInfo(en.today.entity_id) : null }),
-    kpi({ icon: "mdi:solar-power-variant-outline", svg: "solar", em: t("Zon"), v: fmt(val(en.returned)), unit: "kWh", n: t("teruggeleverd"), tap: en.returned ? () => p.moreInfo(en.returned.entity_id) : null }),
+    sid ? kpi({ icon: "mdi:solar-power-variant-outline", svg: "solar", em: "Erzeugt", v: fmt(solarKwh), unit: "kWh", n: own != null ? `heute · ${Math.round(own * 100)} % selbst genutzt` : "heute", bar: own != null ? own * 100 : null, on: solarKwh > 0, tap: () => p.moreInfo(sid) })
+      : kpi({ icon: "mdi:solar-power-variant-outline", svg: "solar", em: t("Zon"), v: fmt(val(en.returned)), unit: "kWh", n: t("teruggeleverd"), tap: en.returned ? () => p.moreInfo(en.returned.entity_id) : null }),
     en.gas ? kpi({ icon: "mdi:fire", svg: "gas", em: t("Gas"), v: fmt(val(en.gas)), unit: "m³", n: t("vandaag"), tap: () => p.moreInfo(en.gas.entity_id) }) : null,   // nur mit Gaszähler (Einstellungen → Energie)
-    price && val(en.today) != null ? kpi({ icon: "mdi:counter", svg: "counter", em: t("Kosten"), v: "€ " + fmt(val(en.today) * price, 2), n: t("vandaag · € {p} / kWh", { p: fmt(price, 2) }) }) : null,
+    price && val(en.today) != null ? kpi({ icon: "mdi:counter", svg: "counter", em: "Kosten heute", v: fmtEur(val(en.today) * price), n: eh.month != null ? `Monat ${fmtEur(eh.month * price)}` : t("vandaag · € {p} / kWh", { p: fmt(price, 2) }) }) : null,
   ].filter(Boolean);
   const plugs = p.rooms.flatMap(r => r.ents.appliances.filter(a => a.power && !a.op)).map(a => { const h = p.plugHist?.[a.id]; if (!h) p.loadPlug(a.id, a.power.id, energyOf(p, a.device)?.entity_id); return { a, h }; }).filter(x => x.h?.today != null).sort((x, y) => y.h.today - x.h.today);
   return { sub: en.power ? t("{v} nu · {k} vandaag", { v: `${fmt(val(en.power), 0)} W`, k: `${fmt(val(en.today))} kWh` }) : t("Kies de energiesensoren bij HaCasa instellingen"),
