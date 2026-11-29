@@ -28,6 +28,7 @@ import { ghost, tw, afterRender, setMotion } from "./motion.js";
 import { renderNovaHome, novaStyles, roomIcon } from "./novahome.js";
 import { novaTheme } from "./novatheme.js";
 import { renderNovaRoom, novaRoomStyles } from "./novaroom.js";
+import { lightTileStyles } from "./lighttile.js";
 
 /** numbers with their unit (6,8 kWh · 50% · 12 min · 14:02) rendered white inside a notice */
 const emph = text => { const parts = String(text ?? "").split(/(\d+(?:[.,:]\d+)?(?:\s?(?:%|kWh|W|kW|°C?|min|uur|u|×))?)/g); return parts.map((x, i) => i % 2 ? html`<b>${x}</b>` : x); };
@@ -42,7 +43,7 @@ const FONT = "https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;5
 const DEFAULT_CONFIG = { rooms: "auto", roomImage: "/local/images/rooms/{slug}.jpg", homeImage: "/local/images/rooms/home.jpg", home: {}, more: [] };   // no room cap by default (#146); Settings → Kamers can set one
 
 class HacasaNova extends LitElement {
-  static styles = [styles, novaStyles, novaTheme, novaRoomStyles];
+  static styles = [styles, novaStyles, novaTheme, novaRoomStyles, lightTileStyles];
   static properties = {
     hass: { attribute: false }, narrow: { type: Boolean }, route: { attribute: false }, panel: { attribute: false },
     config: { state: true }, popup: { state: true }, drawer: { state: true }, edit: { state: true }, editKey: { state: true }, editOrder: { state: true }, editDrag: { state: true }, iconPick: { state: true }, tick: { state: true }, now: { state: true },
@@ -499,6 +500,7 @@ class HacasaNova extends LitElement {
     const nova = phone && !room && !isPage && !this.edit && this.config.home?.nova !== false;   // new home layout on phones
     const nv = phone && !this.edit && this.config.home?.nova !== false && this.config.phoneNav !== "top";   // warm phone theme everywhere, top nav hidden (novatheme.js)
     this.toggleAttribute("nv", nv); this._nv = nv;
+    const nvc = this.config.home?.nova !== false; this.toggleAttribute("nvc", nvc); this._nvc = nvc;
     return html`${wxDefs}
       ${this._prevBg ? html`<div class="bg out" style="--bg:url(&quot;${this._prevBg}&quot;)"></div>` : nothing}
       ${keyed(bg || "plain", isPage ? html`<div class="bg plain"></div>` : html`<div class=${classMap({ bg: true, grad: !this.bgOk(bg), hero: nova || (nv && !!room) })} style=${this.bgStyle(bg, room?.slug)}></div>`)}
