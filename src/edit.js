@@ -151,7 +151,6 @@ export const CARD_TYPES = [
   { id: "waste", group: "panel", label: "Afval", sub: "volgende ophaaldag", icon: "mdi:trash-can-outline", key: "waste" },
   { id: "energy", group: "panel", label: "Energie", sub: "vermogen en verbruik vandaag", icon: "mdi:flash-outline", key: "energy" },
   { id: "attention", group: "panel", label: "Aandacht", sub: "onbereikbaar, batterij, updates", icon: "mdi:alert-circle-outline", key: "attention" },
-  { id: "homeclimate", group: "panel", label: "Thermostaat (thuis)", sub: "de hoofdthermostaat", icon: "mdi:home-thermometer-outline", key: "climate" },
   { id: "security", group: "panel", label: "Beveiliging", sub: "alarm, deuren, sloten, camera's", icon: "mdi:shield-home-outline", key: "security" },
   { id: "people", group: "panel", label: "Huishouden", sub: "wie thuis is", icon: "mdi:account-group-outline", key: "people" },
   { id: "todo", group: "panel", label: "Lijst", sub: "boodschappen of to-do", icon: "mdi:checkbox-marked-outline", key: "todo" },

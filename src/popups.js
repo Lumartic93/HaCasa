@@ -7,7 +7,7 @@ import { name, deviceName } from "./model.js";
 import { PAGES } from "./pages.js";
 import { keypad, bars } from "./extras.js";
 import { eventWhen, timeline, applianceState } from "./extras2.js";
-import { wasteColor, wasteWhen, condText, condIcon, condSvg, label, camStream, attFilter, ATT_FILTERS, mediaView , lightCaps, batteryOf, groupMembers, groupKind, groupCaps, cardType, anyIco, cardCfg } from "./cards.js";
+import { wasteColor, wasteWhen, condText, condIcon, condSvg, label, camStream, attFilter, ATT_FILTERS, mediaView , lightCaps, batteryOf, groupMembers, groupKind, groupCaps, cardType, anyIco, cardCfg, isHidden } from "./cards.js";
 import { roomPresets, snapshot, applyPreset, presetMatches, installUpdate, pendingUpdates } from "./features.js";
 import { modeList, toggleMode } from "./extras3.js";
 import { field, text, select, check, condFields } from "./settings.js";
@@ -272,14 +272,19 @@ export function renderPopup(p, pop) {
       const call = (svc, data = {}) => p.call("climate", svc, { entity_id: s.entity_id, ...data });
       const hv = s.attributes.hvac_modes || [], pr = s.attributes.preset_modes || [];
       const lbl = { heat: t("Verwarmen"), cool: t("Koelen"), auto: t("Auto"), heat_cool: t("Auto"), off: t("Uit"), dry: t("Drogen"), fan_only: t("Ventileren") };
-      const rooms = p.rooms.filter(r => r.temp != null);
-      return wrap(t("Verwarming"), target != null ? `${target.toFixed(1)}°` : s.state, `${t("Nu {v}", { v: cur != null ? cur.toFixed(1) + "°" : "?" })}${s.attributes.hvac_action ? " · " + ({ heating: t("verwarmen"), idle: t("rust"), cooling: t("koelen"), off: t("uit") }[s.attributes.hvac_action] || s.attributes.hvac_action) : ""}`, html`
-        <div class="therm"><div style="font-size:15px;font-weight:600">${t("Doeltemperatuur")}</div>
+      // jedes Thermostat regelt nur seinen eigenen Raum: Titel = Raum, unten nur die Messwerte dieses Raums
+      const room = p.rooms.find(r => r.ents.climate.some(e => e.id === s.entity_id));
+      const own = room ? [...room.ents.temp, ...room.ents.hum].filter(e => !isHidden(p, e.id) && num(hass.states[e.id]?.state) != null) : [];
+      return wrap(room?.name || s.attributes.friendly_name || t("Verwarming"), target != null ? `${target.toFixed(1)}°` : s.state, `${t("Nu {v}", { v: cur != null ? cur.toFixed(1) + "°" : "?" })}${s.attributes.hvac_action ? " · " + ({ heating: t("verwarmen"), idle: t("rust"), cooling: t("koelen"), off: t("uit") }[s.attributes.hvac_action] || s.attributes.hvac_action) : ""}`, html`
+        ${target != null ? html`<div class="therm"><div style="font-size:15px;font-weight:600">${t("Doeltemperatuur")}</div>
           <button @click=${() => call("set_temperature", { temperature: +(target + step).toFixed(1) })}><img src=${icon("increase")} alt=""></button>
-          <button class="down" @click=${() => call("set_temperature", { temperature: +(target - step).toFixed(1) })}><img src=${icon("increase")} alt=""></button></div>
+          <button class="down" @click=${() => call("set_temperature", { temperature: +(target - step).toFixed(1) })}><img src=${icon("increase")} alt=""></button></div>` : nothing}
         ${hv.length > 1 ? modes(hv.map(m => ({ label: lbl[m] || m, on: s.state === m, go: () => call("set_hvac_mode", { hvac_mode: m }) })), hv.length === 2 ? "n2" : hv.length === 3 ? "n3" : "") : nothing}
         ${pr.length ? modes(pr.slice(0, 4).map(m => ({ label: m, on: s.attributes.preset_mode === m, go: () => call("set_preset_mode", { preset_mode: m }) })), pr.length === 2 ? "n2" : pr.length === 3 ? "n3" : "") : nothing}
-        <ul>${rooms.map(r => li("mdi:thermometer", r.name, `${r.temp.toFixed(1)}°`, { svg: "heating", onclick: () => p.go(r) }))}</ul>`);
+        <ul>${own.map(e => { const v = num(hass.states[e.id].state), hum = room.ents.hum.includes(e);
+          return li(hum ? "mdi:water-percent" : "mdi:thermometer", (() => { const n = label(p, e).replace(new RegExp("^" + room.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\s*[-–:·]?\\s*", "i"), "").trim();
+            return !n || /^(temp(eratur[e]?)?|raumtemperatur|humidity|luftfeuchte|luftfeuchtigkeit|feuchtigkeit)$/i.test(n) ? (hum ? "Luftfeuchte" : "Temperatur") : n; })(), hum ? `${Math.round(v)} %` : `${v.toFixed(1)}°`, { svg: hum ? "water" : "thermometer", onclick: () => p.openPopup({ type: "value", e }) }); })}
+          ${room && p.room?.id !== room.id ? li("mdi:door-open", "Raum öffnen", room.name, { svg: "door", onclick: () => { p.popup = null; p.go(room); } }) : nothing}</ul>`);
     }
     case "sensor": {
       const s = hass.states[pop.e.id], on = isOn(s);
@@ -388,7 +393,6 @@ export function renderPopup(p, pop) {
             ${!areas.length ? html`<div class="sub" style="margin-top:12px">${t("Geen ruimtes gevonden. Maak eerst ruimtes aan in Home Assistant en wijs apparaten toe.")}</div>` : nothing}` },
         { title: t("Startpagina"), body: html`<div class="sub">${t("Welke entiteiten de vaste kaarten op de startpagina gebruiken. Leeg = geen kaart.")}</div><div class="form">
             ${field(t("Weer"), select(hass, "weather", d.home.weather, v => updHome("weather", v), { empty: t("geen") }))}
-            ${field(t("Thermostaat"), select(hass, "climate", d.home.climate, v => updHome("climate", v), { empty: t("geen") }))}
             ${field(t("Alarm"), select(hass, "alarm_control_panel", d.home.alarm, v => updHome("alarm", v), { empty: t("geen") }))}
             ${field(t("Vermogen"), select(hass, "sensor", d.home.energy?.power, v => updEnergy("power", v), { empty: t("geen"), filter: s => s.attributes.unit_of_measurement === "W" }), "W")}
             ${field(t("Verbruik vandaag"), select(hass, "sensor", d.home.energy?.today, v => updEnergy("today", v), { empty: t("geen"), filter: s => s.attributes.unit_of_measurement === "kWh" }), "kWh")}</div>` },

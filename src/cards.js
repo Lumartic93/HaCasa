@@ -318,7 +318,7 @@ const climateFoot = (p, s, target, mode) => {
   const bits = [target != null && s.state !== "off" ? html`<span class="tg">${t("Doel {v}", { v: target.toFixed(1) + "°" })}</span>` : null, extra].filter(Boolean);
   return bits.map((b, i) => html`${i ? dot() : nothing}${b}`);
 };
-export function climateCard(p, s, title = t("Verwarming")) {
+export function climateCard(p, s, title = s?.attributes?.friendly_name || t("Verwarming")) {
   if (!s) return nothing;
   title = cardCfg(p, s.entity_id).name || title;
   const un = unavailable(s), target = num(s.attributes.temperature), cur = num(s.attributes.current_temperature);
@@ -633,7 +633,6 @@ export function homeCards(p, h, all = false) {
 }
 function homeAllCards(p, h) {
   const cards = [], add = (key, label, tpl) => cards.push({ key, label, tpl });
-  if (h.climate) add("climate", t("Thermostaat"), climateCard(p, h.climate));
   add("attention", t("Aandacht"), html`<div class=${classMap({ card: true, list: true, calm: !h.attention.length })} ${pressDir(p, { tap: () => p.openPopup({ type: "attention" }) })}>
     <div class="i">${ico("mdi:palette-outline", "sparkles")}</div>
     <div class="c">${h.attention.length ? `${h.attention.length} ${h.attention.length === 1 ? t("melding") : t("meldingen")}` : t("Alles in orde")}</div>
