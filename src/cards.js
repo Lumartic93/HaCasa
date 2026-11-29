@@ -1,5 +1,6 @@
 // Card renderers. Each returns a lit template. `p` is the panel (for hass, popups, services).
 import { t, locale } from "./i18n.js";
+import { lightTile } from "./lighttile.js";
 import { html, nothing } from "lit";
 import { directive, Directive, PartType } from "lit/directive.js";
 import { classMap } from "lit/directives/class-map.js";
@@ -196,6 +197,7 @@ export function lightIcon(s) {
 
 /* ---------- entity cards (room page) ---------- */
 export function lightCard(p, e) {
+  if (p._nvc) return lightTile(p, e);   // einheitlicher warmer Stil (lighttile.js)
   const s = e.state, on = isOn(s), un = unavailable(s);
   const pct = on ? Math.round((s.attributes.brightness || 255) / 2.55) : 0;
   const dim = s?.attributes?.supported_color_modes?.some(m => m !== "onoff");
