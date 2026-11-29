@@ -10,6 +10,7 @@ import { spark } from "./extras3.js";
 import { name, deviceName } from "./model.js";
 import { pendingUpdates, installUpdate } from "./features.js";
 import { pickNet, netCard, etaText } from "./extras3.js";
+import { tempTile } from "./temptile.js";
 
 export const PAGES = {
   automatiseringen: { label: t("Automatiseringen"), sub: t("aan, uit en fouten"), icon: "mdi:robot-outline", ha: "/config/automation/dashboard" },
@@ -50,11 +51,30 @@ const catPage = key => p => {
     : key === "beschattung" ? r.ents.covers.filter(vis).map(e => coverCard(p, e))
     : key === "medien" ? r.ents.media.filter(vis).map(e => mediaCard(p, e))
     : [...r.ents.climate.filter(vis).map(e => climateCard(p, p.hass.states[e.id] || e.state, r.name)), ...(r.ents.climate.length ? [] : r.ents.temp.filter(vis).slice(0, 1).map(e => valueCard(p, e)))];
+  if (key === "klima" && p._nvc) return klimaPage(p, vis);
   const secs = p.rooms.map(r => ({ r, c: per(r) })).filter(x => x.c.length);
   const n = secs.reduce((a, x) => a + x.c.length, 0);
   const subs = { licht: `${p.home?.lightsOn?.length ?? 0} von ${p.home?.lights?.length ?? 0} an`, klima: `${n} in ${secs.length} Räumen`, beschattung: `${n} in ${secs.length} Räumen`, medien: `${n} Geräte` };
   return { sub: subs[key], body: secs.length ? secs.map(x => sec(x.r.name, x.c)) : html`<div class="empty">Nichts gefunden</div>` };
 };
+
+/* Klima: Thermostate (zum Regeln) getrennt von reinen Temperatursensoren (zum Ablesen, mit Verlauf).
+   Ein Temperatursensor, der zum selben Gerät wie ein Thermostat gehört, ist dessen eigene Messung und fällt weg. */
+function klimaPage(p, vis) {
+  const th = [], ts = [];
+  for (const r of p.rooms) {
+    const cl = r.ents.climate.filter(vis), devs = new Set(cl.map(e => e.reg?.device_id).filter(Boolean));
+    for (const e of cl) th.push(climateCard(p, p.hass.states[e.id] || e.state, r.name));
+    for (const e of r.ents.temp.filter(vis)) {
+      if (e.reg?.device_id && devs.has(e.reg.device_id)) continue;
+      const hum = e.reg?.device_id ? r.ents.hum.find(x => x.reg?.device_id === e.reg.device_id) : null;
+      ts.push(tempTile(p, e, r, hum ? num(p.hass.states[hum.id]?.state) : null));
+    }
+  }
+  const rooms = new Set(p.rooms.filter(r => r.ents.climate.some(vis) || r.ents.temp.some(vis)).map(r => r.id)).size;
+  const sub = [th.length ? `${th.length} ${th.length === 1 ? "Thermostat" : "Thermostate"}` : "", ts.length ? `${ts.length} ${ts.length === 1 ? "Sensor" : "Sensoren"}` : "", rooms ? `${rooms} ${rooms === 1 ? "Raum" : "Räume"}` : ""].filter(Boolean).join(" · ");
+  return { sub, body: th.length || ts.length ? [sec("Thermostate", th), sec("Temperatursensoren", ts, "Letzte 24 Stunden")] : html`<div class="empty">Nichts gefunden</div>` };
+}
 
 /* ---------- shared pieces for the overview pages: KPI tiles, blocks with rows, filter pills ---------- */
 const kpi = ({ icon, svg, em = "", v, unit = "", n = "", on = false, bar = null, spark: sp = null, tap = null }) => html`<div class=${classMap({ kpi: true, on })} @click=${tap}>
@@ -294,6 +314,7 @@ export const pageStyles = `
   .sec h3 b{font-weight:600;letter-spacing:0;text-transform:none;opacity:.7}
   .cgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:var(--card-gap)}
   .cgrid .card{width:auto;height:150px}
+  @media (min-width:901px){ .cgrid .card.climate{height:224px} }
   .cgrid .card.kpi .s{font-size:30px;font-weight:700;letter-spacing:-1px;opacity:1;margin-top:2px}
   .cgrid .card.cam{height:200px}
   .cgrid .card.cam hcn-cam-snap{z-index:-1}

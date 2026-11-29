@@ -29,6 +29,7 @@ import { renderNovaHome, novaStyles, roomIcon } from "./novahome.js";
 import { novaTheme } from "./novatheme.js";
 import { renderNovaRoom, novaRoomStyles } from "./novaroom.js";
 import { lightTileStyles } from "./lighttile.js";
+import { tempTileStyles } from "./temptile.js";
 
 /** numbers with their unit (6,8 kWh · 50% · 12 min · 14:02) rendered white inside a notice */
 const emph = text => { const parts = String(text ?? "").split(/(\d+(?:[.,:]\d+)?(?:\s?(?:%|kWh|W|kW|°C?|min|uur|u|×))?)/g); return parts.map((x, i) => i % 2 ? html`<b>${x}</b>` : x); };
@@ -43,7 +44,7 @@ const FONT = "https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;5
 const DEFAULT_CONFIG = { rooms: "auto", roomImage: "/local/images/rooms/{slug}.jpg", homeImage: "/local/images/rooms/home.jpg", home: {}, more: [] };   // no room cap by default (#146); Settings → Kamers can set one
 
 class HacasaNova extends LitElement {
-  static styles = [styles, novaStyles, novaTheme, novaRoomStyles, lightTileStyles];
+  static styles = [styles, novaStyles, novaTheme, novaRoomStyles, lightTileStyles, tempTileStyles];
   static properties = {
     hass: { attribute: false }, narrow: { type: Boolean }, route: { attribute: false }, panel: { attribute: false },
     config: { state: true }, popup: { state: true }, drawer: { state: true }, edit: { state: true }, editKey: { state: true }, editOrder: { state: true }, editDrag: { state: true }, iconPick: { state: true }, tick: { state: true }, now: { state: true },
