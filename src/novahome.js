@@ -6,7 +6,7 @@ import { classMap } from "lit/directives/class-map.js";
 import { t, locale } from "./i18n.js";
 import { icon, num, isOn, domain, unavailable, greeting } from "./util.js";
 import { pressDir, camStream, cardCfg, wxDays, condText } from "./cards.js";
-import { nextEvent } from "./extras2.js";
+import { nextEvent, applianceState } from "./extras2.js";
 import { wxIcon } from "./sky.js";
 
 /** a HaCasa line icon drawn in the text colour (so it can be tinted) */
@@ -85,14 +85,15 @@ function catInfo(p, h, key) {
   return null;
 }
 
-/** läuft in diesem Raum gerade etwas? Licht an, Schalter/Steckdose an, Medien laufen, Ventilator, Sauger, Gerät mit Leistung */
+/** läuft in diesem Raum gerade etwas? Licht an, Medien laufen, Ventilator/Luftbefeuchter an, Saugroboter unterwegs
+    oder ein Haushaltsgerät läuft. Dauer-Steckdosen und Konfigurationsschalter zählen nicht (die sind praktisch immer an). */
 function roomActive(p, r) {
   const e = r.ents, on = x => isOn(x.state) && !unavailable(x.state);
   if (r.lightsOn > 0) return true;
-  if (e.switches.some(on) || e.fans.some(on) || e.humidifiers.some(on)) return true;
-  if (e.media.some(x => ["playing", "on", "buffering"].includes(x.state?.state))) return true;
+  if (e.fans.some(on) || e.humidifiers.some(on)) return true;
+  if (e.media.some(x => ["playing", "buffering"].includes(x.state?.state))) return true;
   if (e.vacuums.some(x => ["cleaning", "returning"].includes(x.state?.state))) return true;
-  return e.appliances.some(a => (a.switch && on(a.switch)) || (num(a.power?.state?.state) ?? 0) > 5);
+  return e.appliances.some(a => { try { return applianceState(p.hass, a, cardCfg(p, a.id).threshold ?? 5).st === "running"; } catch { return false; } });
 }
 
 function areas(p, h) {
@@ -100,8 +101,8 @@ function areas(p, h) {
   const set = v => { p.novaTab = v; try { localStorage.setItem("hcn-novatab", v); } catch {} p.requestUpdate(); };
   // Räume, in denen gerade ein Licht oder Gerät läuft, stehen vorne (sonst bleibt die eingestellte Reihenfolge)
   const act = p.rooms.map(r => ({ r, a: roomActive(p, r) })), sorted = [...act.filter(x => x.a), ...act.filter(x => !x.a)];
-  const rooms = sorted.map(({ r, a }) => html`<button class=${classMap({ "nh-tile": true, on: a })} @click=${() => p.go(r)}>
-    ${a ? html`<i class="lt"></i>` : nothing}${r.temp != null ? html`<em>${Math.round(r.temp)}°</em>` : nothing}${roomIcon(p, r)}<span>${r.name}</span></button>`);
+  const rooms = sorted.map(({ r }) => html`<button class=${classMap({ "nh-tile": true, on: r.lightsOn > 0 })} @click=${() => p.go(r)}>
+    ${r.lightsOn > 0 ? html`<i class="lt"></i>` : nothing}${r.temp != null ? html`<em>${Math.round(r.temp)}°</em>` : nothing}${roomIcon(p, r)}<span>${r.name}</span></button>`);
   const cats = CATS.map(c => ({ ...c, i: catInfo(p, h, c.key) })).filter(c => c.i).map(c => html`<button class=${classMap({ "nh-tile": true, cat: true, on: c.i.on })} @click=${() => p.goPath("__" + c.key + "__")}>
     ${c.i.on ? html`<i class="lt"></i>` : nothing}${ni(c.icon)}<span>${c.label}</span><small>${c.i.s}</small></button>`);
   return html`<div class="nh-h"><b>Bereiche</b><div class="nh-seg">
