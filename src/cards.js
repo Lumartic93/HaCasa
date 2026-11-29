@@ -307,6 +307,8 @@ export function coverCard(p, e) {
 
 /** climate bottom line (phones hide .tg, the rail knob shows it): setpoint (when the big number is the current temperature) · the per-card "bottom" choice:
  *  heating = time spent heating/cooling today, outside = weather temperature, none, or (default) humidity / active preset */
+/** Temperatur mit einer Nachkommastelle im Format der Sprache (22,2 statt 22.2) */
+export const deg1 = v => v.toLocaleString(locale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 const durText = m => m >= 60 ? t("{h}u {m}m", { h: Math.floor(m / 60), m: m % 60 }) : t("{m} min", { m });
 const climateFoot = (p, s, target, mode) => {
   const a = s.attributes, hum = num(a.current_humidity), pm = a.preset_mode && a.preset_mode !== "none" ? a.preset_mode : null;
@@ -315,11 +317,14 @@ const climateFoot = (p, s, target, mode) => {
   if (mode === "heating") { const h = p.climateHist?.[s.entity_id]; if (!h) { p.loadClimateHist(s.entity_id); extra = "…"; } else if (h.known) { const cool = h.cool > h.heat; extra = html`<ha-icon icon=${cool ? "mdi:snowflake" : "mdi:fire"}></ha-icon>${durText(cool ? h.cool : h.heat)}<span class="lng"> ${cool ? t("gekoeld vandaag") : t("verwarmd vandaag")}</span>`; } }
   else if (mode === "outside") { const v = num(p.home?.weather?.attributes?.temperature); if (v != null) extra = t("{v} buiten", { v: Math.round(v) + "°" }); }
   if (extra === undefined && mode !== "none") extra = hum != null ? t("{n}% vocht", { n: Math.round(hum) }) : pm ? (PL[pm] || Cap(pm)) : null;
-  const bits = [target != null && s.state !== "off" ? html`<span class="tg">${t("Doel {v}", { v: target.toFixed(1) + "°" })}</span>` : null, extra].filter(Boolean);
+  const bits = [target != null && s.state !== "off" ? html`<span class="tg">${t("Doel {v}", { v: deg1(target) + "°" })}</span>` : null, extra].filter(Boolean);
   return bits.map((b, i) => html`${i ? dot() : nothing}${b}`);
 };
 export function climateCard(p, s, title = s?.attributes?.friendly_name || t("Verwarming")) {
   if (!s) return nothing;
+  // ohne eigenen Kartennamen: Raumname vorne weglassen („Wohnzimmer - Raumthermostat“ → „Raumthermostat“), wenn der Titel nicht selbst der Raum ist
+  const room = p.rooms?.find(r => r.ents.climate.some(e => e.id === s.entity_id));
+  if (room && title !== room.name) title = title.replace(new RegExp("^" + room.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\s*[-–:·]\\s*", "i"), "") || title;
   title = cardCfg(p, s.entity_id).name || title;
   const un = unavailable(s), target = num(s.attributes.temperature), cur = num(s.attributes.current_temperature);
   const on = s.state !== "off" && !un, step = s.attributes.target_temp_step || 0.5;
@@ -333,18 +338,18 @@ export function climateCard(p, s, title = s?.attributes?.friendly_name || t("Ver
   const action = s.attributes.hvac_action ? ({ heating: t("Verwarmt"), cooling: t("Koelt"), idle: t("Rust"), off: t("Uit"), drying: t("Droogt"), fan: t("Ventileert") }[s.attributes.hvac_action] || s.attributes.hvac_action) : on ? ({ heat: t("Verwarmen"), cool: t("Koelen"), auto: t("Auto"), heat_cool: t("Auto"), dry: t("Drogen"), fan_only: t("Ventileren") }[s.state] || s.state) : t("Uit");
   const lo = num(s.attributes.min_temp) ?? 7, hi = num(s.attributes.max_temp) ?? 35, v = target != null ? Math.max(0, Math.min(100, (target - lo) / (hi - lo) * 100)) : 0;
   const setTo = val => p.call("climate", "set_temperature", { entity_id: s.entity_id, temperature: +val.toFixed(1) });
-  return html`<div class=${classMap({ card: true, climate: true, on, unavailable: un, heating: s.attributes.hvac_action === "heating", cooling: s.attributes.hvac_action === "cooling" })}
+  return html`<div class=${classMap({ card: true, climate: true, norail: target == null, on, unavailable: un, heating: s.attributes.hvac_action === "heating", cooling: s.attributes.hvac_action === "cooling" })}
       ${pressDir(p, { tap: () => p.openPopup({ type: "climate", s }) })}>
     ${un ? ua() : nothing}<i class="hglow"></i>
     <div class="i">${icoFor(p, s.entity_id, "mdi:radiator", "heating")}</div>
     <div class="c">${un ? t("Onbereikbaar") : action}</div>
-    <div class="s big">${un ? t("Onbereikbaar") : cur != null ? tw(`${cur.toFixed(1)}°`) : target != null ? tw(`${target.toFixed(1)}°`) : s.state}</div>
+    <div class="s big">${un ? t("Onbereikbaar") : cur != null ? tw(`${deg1(cur)}°`) : target != null ? tw(`${deg1(target)}°`) : s.state}</div>
     <div class="n">${title}</div>
     ${modes.length > 1 ? html`<div class="ctl row" @click=${ev => ev.stopPropagation()}>
       ${modes.length > 1 ? modes.slice(0, 4).map(m => html`<button class=${classMap({ mode: true, on: s.state === m })} title=${m} @click=${() => p.call("climate", "set_hvac_mode", { entity_id: s.entity_id, hvac_mode: m })}><ha-icon icon=${MI[m] || "mdi:thermostat"}></ha-icon></button>`) : nothing}
     </div>` : nothing}
     ${target != null ? html`<div class="rail" style="--v:${v.toFixed(1)}" @pointerdown=${ev => railDrag(ev, lo, hi, step, setTo)}>
-      <em class="up" @click=${set(step)}>+</em><i></i><b data-v=${target.toFixed(1)}></b><em class="dn" @click=${set(-step)}>−</em>
+      <em class="up" @click=${set(step)}>+</em><i></i><b data-v=${deg1(target)}></b><em class="dn" @click=${set(-step)}>−</em>
     </div>` : nothing}
     <div class="lbl"><span>${climateFoot(p, s, cur != null ? target : null, cfg.bottom)}</span></div>
   </div>`;
@@ -797,7 +802,7 @@ function railDrag(ev, lo, hi, step, fn) {
   const el = ev.currentTarget, r = el.getBoundingClientRect(), pad = 26;
   const temp = y => { const k = Math.max(0, Math.min(1, (r.bottom - pad - y) / (r.height - 2 * pad))); return Math.round((lo + k * (hi - lo)) / step) * step; };
   let last = 0, cur = null;
-  const move = e => { cur = temp(e.clientY); el.style.setProperty("--v", ((cur - lo) / (hi - lo) * 100).toFixed(1)); el.querySelector("b").setAttribute("data-v", cur.toFixed(1)); if (Date.now() - last > 300) { last = Date.now(); fn(cur); } };
+  const move = e => { cur = temp(e.clientY); el.style.setProperty("--v", ((cur - lo) / (hi - lo) * 100).toFixed(1)); el.querySelector("b").setAttribute("data-v", deg1(cur)); if (Date.now() - last > 300) { last = Date.now(); fn(cur); } };
   const up = () => { if (cur != null) fn(cur); el.closest(".card").__skipClick = Date.now(); removeEventListener("pointermove", move); removeEventListener("pointerup", up); };
   move(ev); addEventListener("pointermove", move); addEventListener("pointerup", up);
 }
