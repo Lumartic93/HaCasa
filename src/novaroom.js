@@ -4,9 +4,10 @@
 import { html, nothing, css } from "lit";
 import { classMap } from "lit/directives/class-map.js";
 import { t, locale } from "./i18n.js";
-import { icon, isOn, domain, unavailable } from "./util.js";
+import { icon, isOn, domain, unavailable, num } from "./util.js";
 import { roomPresets, applyPreset, presetMatches } from "./features.js";
-import { label } from "./cards.js";
+import { label, isHidden } from "./cards.js";
+import { tempTile } from "./temptile.js";
 
 const ni = (n, cls = "") => html`<i class=${"ni " + cls} style=${`--m:url("${icon(n)}")`}></i>`;
 
@@ -108,7 +109,10 @@ function lightGrid(p, r, cards) {
 }
 
 export function renderNovaRoom(p, r, all, normal) {
-  const tabs = TABS.map(tb => ({ ...tb, cards: all.filter(c => tb.test(c.key)) })).filter(tb => tb.cards.length);
+  // Temperatursensoren des Raums (ohne die eigene Messung eines Thermostats) als Kacheln mit Verlauf im Reiter Klima
+  const cdev = new Set(r.ents.climate.map(e => e.reg?.device_id).filter(Boolean));
+  const temps = p._nvc ? r.ents.temp.filter(e => !isHidden(p, e.id) && !(e.reg?.device_id && cdev.has(e.reg.device_id))) : [];
+  const tabs = TABS.map(tb => ({ ...tb, cards: all.filter(c => tb.test(c.key)) })).filter(tb => tb.cards.length || (tb.key === "klima" && temps.length));
   const used = new Set(tabs.flatMap(tb => tb.cards.map(c => c.key)));
   const rest = normal.filter(c => !used.has(c.key) && c.key !== "presets");
   if (rest.length) tabs.push({ key: "mehr", label: "Weitere", icon: "shapes", cards: rest });
@@ -125,7 +129,7 @@ export function renderNovaRoom(p, r, all, normal) {
     ${master(p, r)}
     ${tabs.length > 1 ? html`<div class="nr-tabs">${tabs.map(tb => html`<button class=${classMap({ a: tb === cur })} @click=${() => pick(tb.key)}>${ni(tb.icon)}${tb.label}</button>`)}</div>` : nothing}
     ${cur?.key === "licht" ? moods(p, r) : nothing}
-    ${cur?.key === "licht" ? lightGrid(p, r, cur.cards) : cur ? html`<div class="strip nh-strip nr-strip">${cur.cards.map(c => c.tpl)}</div>` : html`<div class="nr-empty">${t("Geen apparaten in deze ruimte.")}</div>`}
+    ${cur?.key === "licht" ? lightGrid(p, r, cur.cards) : cur ? html`${cur.cards.length ? html`<div class="strip nh-strip nr-strip">${cur.cards.map(c => c.tpl)}</div>` : nothing}${cur.key === "klima" && temps.length ? html`<div class="nr-lights nr-temps">${temps.map(e => { const hum = e.reg?.device_id ? r.ents.hum.find(x => x.reg?.device_id === e.reg.device_id) : null; return tempTile(p, e, r, hum ? num(p.hass.states[hum.id]?.state) : null); })}</div>` : nothing}` : html`<div class="nr-empty">${t("Geen apparaten in deze ruimte.")}</div>`}
     <div class="nh-end"></div>
   </div>`;
 }
@@ -174,6 +178,7 @@ export const novaRoomStyles = css`
     .nr-moods + .nr-lights,.nr-moods + .nr-strip{margin-top:12px}
     .scroll.nova .nr-strip{margin-top:14px}
     .nr-tabs + .nr-strip,.nr-tabs + .nr-lights,.nr-tabs + .nr-empty{margin-top:14px!important}
+    .nr-strip + .nr-temps{margin-top:10px}
     .rsheet .rg a{gap:10px;padding:0 10px 0 7px;min-width:0}
     .rsheet .rg a .ri{width:32px;height:32px;border-radius:50%;background:rgba(196,172,136,.14);color:#c4ac88;display:grid;place-items:center;flex:none}
     .rsheet .rg a .ri .ni,.rsheet .rg a .ri ha-icon{width:17px;height:17px;--mdc-icon-size:17px}

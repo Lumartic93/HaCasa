@@ -155,11 +155,30 @@ function cameras(p) {
 /** keys the new layout shows itself; everything else on the home page follows below as „Weitere Karten“ */
 const OWN_KEYS = new Set(["attention", "weather", "people", "security", "agenda", "waste", "energy"]);
 
+/** Statuszeile unter der Begrüßung: jedes Schloss mit seiner Tür, dazu offene Türen und Fenster. Tippen öffnet das Schloss bzw. Sicherheit. */
+const LOCK_ST = { locked: "abgeschlossen", unlocked: "aufgeschlossen", locking: "schließt …", unlocking: "öffnet …", open: "offen", opening: "öffnet …", jammed: "blockiert" };
+function statusLine(p, h) {
+  const locks = p.rooms.flatMap(r => r.ents.locks), chips = [], doorOf = new Set();
+  for (const e of locks) {
+    const s = p.hass.states[e.id]; if (!s) continue;
+    const door = e.reg?.device_id ? h.doors.find(d => d.reg?.device_id === e.reg.device_id) : null; if (door) doorOf.add(door.id);
+    const nm = (s.attributes.friendly_name || e.id).replace(/\s*[-–:]?\s*(smart\s*lock|schloss|lock)$/i, "") || "Schloss";
+    const ok = s.state === "locked", bad = ["unlocked", "open", "jammed"].includes(s.state) || (door && isOn(door.state));
+    chips.push(html`<button class=${classMap({ ok, bad })} @click=${() => p.openPopup({ type: "lock", e })}>${ni(ok ? "lock" : "lock_open")}<b>${nm}</b><span>${unavailable(s) ? "nicht erreichbar" : [door && isOn(door.state) ? "Tür offen" : null, LOCK_ST[s.state] || s.state].filter(Boolean).join(" · ")}</span></button>`);
+  }
+  const doors = h.doorsOpen.filter(d => !doorOf.has(d.id)), wins = h.windowsOpen;
+  if (doors.length) chips.push(html`<button class="bad" @click=${() => p.openPopup({ type: "security" })}>${ni("door")}<b>${doors.length === 1 ? (doors[0].state?.attributes?.friendly_name || "Tür") : `${doors.length} Türen`}</b><span>offen</span></button>`);
+  if (wins.length) chips.push(html`<button class="bad" @click=${() => p.openPopup({ type: "security" })}>${ni("window")}<b>${wins.length === 1 ? (wins[0].state?.attributes?.friendly_name || "Fenster") : `${wins.length} Fenster`}</b><span>offen</span></button>`);
+  else if (h.windows.length) chips.push(html`<button class="ok" @click=${() => p.openPopup({ type: "security" })}>${ni("window")}<b>Fenster</b><span>alle zu</span></button>`);
+  return chips.length ? html`<div class="nh-st">${chips}</div>` : nothing;
+}
+
 export function renderNovaHome(p, h, list) {
   const b = houseBattery(p);
   const rest = list.filter(c => !OWN_KEYS.has(c.key) && !c.key.startsWith("camera.") && !(b && c.key.startsWith("graph:") && (p.config.graphs || []).find(g => "graph:" + g.id === c.key)?.entity === b.entity_id));
   return html`<div class="scroll nova">
     ${header(p, h)}
+    ${statusLine(p, h)}
     <div class="nh-hero">${security(p, h)}${weather(p, h)}</div>
     ${areas(p, h)}
     ${energy(p)}
@@ -188,6 +207,14 @@ export const novaStyles = css`
     .nh-rb{width:44px;height:44px;border-radius:50%;background:rgba(31,27,24,.62)!important;border:1px solid rgba(255,255,255,.1)!important;display:grid;place-items:center;position:relative;color:#fff;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
     .nh-rb em{position:absolute;top:6px;right:6px;min-width:17px;height:17px;padding:0 4px;border-radius:9px;background:var(--warn);color:#1b1612;font-size:10px;font-weight:800;font-style:normal;display:grid;place-items:center;border:2px solid #241f1b}
     .nh-hero{display:grid;grid-template-columns:1.55fr 1fr;gap:12px;margin-top:22px;flex:none}
+    .nh-st{flex:none;display:flex;gap:6px;margin:8px calc(-1 * var(--pad, 16px)) 4px;padding:0 var(--pad, 16px);overflow-x:auto;scrollbar-width:none}
+    .nh-st::-webkit-scrollbar{display:none}
+    .nh-st button{flex:none;display:flex;align-items:center;gap:7px;height:36px;padding:0 13px 0 11px!important;border-radius:18px!important;background:var(--nc)!important;border:1px solid var(--nl)!important;color:#fff;font:inherit;font-size:12.5px;cursor:pointer}
+    .nh-st button .ni{width:15px;height:15px;color:var(--tan2)}
+    .nh-st button b{font-weight:600}
+    .nh-st button span{color:var(--t2)}
+    .nh-st button.bad{background:rgba(211,154,78,.16)!important;border-color:rgba(211,154,78,.45)!important}
+    .nh-st button.bad .ni,.nh-st button.bad span{color:#e5b47a}
     .nh-sec{border-radius:26px;padding:15px 15px 12px 17px;min-height:140px;display:flex;flex-direction:column;cursor:pointer;color:#1b1612;background:radial-gradient(90% 80% at 90% 0%,rgba(255,240,215,.35),transparent 60%),linear-gradient(150deg,#b7a07b,#8c775a);box-shadow:0 14px 30px rgba(0,0,0,.35)}
     .nh-sec.warn{background:radial-gradient(90% 80% at 90% 0%,rgba(255,235,200,.35),transparent 60%),linear-gradient(150deg,#d39a4e,#a8683a)}
     .nh-sec .hd{display:flex;justify-content:space-between;align-items:center}.nh-sec small{font-size:12px;font-weight:600;opacity:.72}

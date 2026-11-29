@@ -21,7 +21,7 @@ import { quickRow, watchTriggers, presetCard, selfUpdate } from "./features.js";
 import { searchBar, openFor } from "./search.js";
 import { graphCard } from "./graph.js";
 import { fetchNumeric, batteryEta, modeList } from "./extras3.js";
-import { airCard } from "./cards2.js";
+import { airCard, solarTodayId } from "./cards2.js";
 import { deviceName } from "./model.js";
 import { BASE, TAG, icon, slug, isOn, unavailable, isDown, comfort, humidityText, greeting, clock, relTime, navigate, num, sinceText } from "./util.js";
 import { ghost, tw, afterRender, setMotion } from "./motion.js";
@@ -30,6 +30,7 @@ import { novaTheme } from "./novatheme.js";
 import { renderNovaRoom, novaRoomStyles } from "./novaroom.js";
 import { lightTileStyles } from "./lighttile.js";
 import { tempTileStyles } from "./temptile.js";
+import { heatPumpStyles } from "./heatpump.js";
 
 /** numbers with their unit (6,8 kWh · 50% · 12 min · 14:02) rendered white inside a notice */
 const emph = text => { const parts = String(text ?? "").split(/(\d+(?:[.,:]\d+)?(?:\s?(?:%|kWh|W|kW|°C?|min|uur|u|×))?)/g); return parts.map((x, i) => i % 2 ? html`<b>${x}</b>` : x); };
@@ -44,7 +45,7 @@ const FONT = "https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;5
 const DEFAULT_CONFIG = { rooms: "auto", roomImage: "/local/images/rooms/{slug}.jpg", homeImage: "/local/images/rooms/home.jpg", home: {}, more: [] };   // no room cap by default (#146); Settings → Kamers can set one
 
 class HacasaNova extends LitElement {
-  static styles = [styles, novaStyles, novaTheme, novaRoomStyles, lightTileStyles, tempTileStyles];
+  static styles = [styles, novaStyles, novaTheme, novaRoomStyles, lightTileStyles, tempTileStyles, heatPumpStyles];
   static properties = {
     hass: { attribute: false }, narrow: { type: Boolean }, route: { attribute: false }, panel: { attribute: false },
     config: { state: true }, popup: { state: true }, drawer: { state: true }, edit: { state: true }, editKey: { state: true }, editOrder: { state: true }, editDrag: { state: true }, iconPick: { state: true }, tick: { state: true }, now: { state: true },
@@ -408,11 +409,13 @@ class HacasaNova extends LitElement {
   /** energy page: today's use and return per hour, power peak and a 3 h sparkline */
   async loadEnergyToday() {
     const en = this.home.energy; this.energyHist = { ...(this.energyHist || {}), at: Date.now() };
-    const solarId = this.config.home?.energy?.solarToday;
-    const [use, sun, pw, sol] = await Promise.all([en.today ? hourlyToday(this.hass, en.today.entity_id) : null, en.returned ? hourlyToday(this.hass, en.returned.entity_id) : null, en.power ? fetchNumeric(this.hass, [en.power.entity_id], 24) : null, solarId ? hourlyToday(this.hass, solarId) : null]);
+    const solarId = solarTodayId(this), m0 = new Date(); m0.setDate(1); m0.setHours(0, 0, 0, 0);
+    // Verbrauch im laufenden Monat aus der Langzeitstatistik des Tageszählers (für die Kostenkachel)
+    const month = en.today ? this.hass.callWS({ type: "recorder/statistics_during_period", start_time: m0.toISOString(), statistic_ids: [en.today.entity_id], period: "month", types: ["change"] }).then(r => (r?.[en.today.entity_id] || []).reduce((a, x) => a + (x.change || 0), 0)).catch(() => null) : null;
+    const [use, sun, pw, sol, mon] = await Promise.all([en.today ? hourlyToday(this.hass, en.today.entity_id) : null, en.returned ? hourlyToday(this.hass, en.returned.entity_id) : null, en.power ? fetchNumeric(this.hass, [en.power.entity_id], 24) : null, solarId ? hourlyToday(this.hass, solarId) : null, month]);
     const rows = pw?.[en.power?.entity_id] || [], peak = rows.length ? rows.reduce((a, b) => b.v > a.v ? b : a) : null;
     if (en.power) this.netHist = { ...(this.netHist || {}), [en.power.entity_id]: rows.filter(r => r.t > Date.now() - 3 * 3600000) };
-    this.energyHist = { at: Date.now(), use: use || [], sun: sun || [], sol: sol || [], peak: peak ? { v: peak.v, t: new Date(peak.t).toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" }) } : null };
+    this.energyHist = { at: Date.now(), use: use || [], sun: sun || [], sol: sol || [], month: mon, peak: peak ? { v: peak.v, t: new Date(peak.t).toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" }) } : null };
   }
   /** plug with a meter: 3 h of power for the sparkline, today's kWh per hour from the recorder */
   async loadPlug(id, powerId, energyId) {
