@@ -137,6 +137,8 @@ function linkMedia(hass, media, config, pinned) {
 /** Rooms in navigation order. */
 export function buildRooms(hass, config) {
   const byArea = entitiesByArea(hass);
+  // HA's area picture is served as a 512x512 thumbnail; the room page needs the original
+  const full = u => (u || "").replace(/^(\/api\/image\/serve\/[^/]+)\/\d+x\d+$/, "$1/original");
   const areas = Object.values(hass.areas || {});
   let rooms = areas.map(a => {
     // entities added to this room in edit mode (pages[area].add) join the area's own, marked so the cards know
@@ -147,9 +149,9 @@ export function buildRooms(hass, config) {
     const s = slug(a.name), pg = config.pages?.[a.area_id] || {};
     return {
       id: a.area_id, name: pg.title || a.name, slug: s, floor: a.floor_id || null,
-      image: pg.image || a.picture || (config.roomImage || "").replace("{slug}", s),
+      image: pg.image || full(a.picture) || (config.roomImage || "").replace("{slug}", s),
       // photo file named after the area name, or else after the area id (stays put when the area is renamed)
-      images: pg.image || a.picture || !config.roomImage ? null : [...new Set([s, slug(a.area_id)])].map(x => config.roomImage.replace("{slug}", x)),
+      images: pg.image || full(a.picture) || !config.roomImage ? null : [...new Set([s, slug(a.area_id)])].map(x => config.roomImage.replace("{slug}", x)),
       ents,
       temp: avg(ents.temp), hum: avg(ents.hum),
       motion: latest(ents.motion),

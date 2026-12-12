@@ -197,6 +197,8 @@ export const novaStyles = css`
     .bg::after{background:linear-gradient(to bottom,rgba(19,17,16,.55) 0%,rgba(19,17,16,.62) 45%,rgba(19,17,16,.8) 100%)}
     .bg.hero{inset:0 0 auto 0;height:62%;animation:fadeIn .4s ease-out both}
     .bg.hero::after{display:block!important;background:linear-gradient(rgba(19,17,16,.55) 0,rgba(19,17,16,.15) 24%,rgba(19,17,16,.12) 42%,rgba(19,17,16,.65) 72%,var(--nb) 100%)}
+    .bg.hero.rhero{height:100%}
+    .bg.hero.rhero::after{background:linear-gradient(rgba(19,17,16,.55) 0,rgba(19,17,16,.15) 24%,rgba(19,17,16,.18) 45%,rgba(19,17,16,.62) 70%,rgba(19,17,16,.86) 100%)}
     .nav.nhide{display:none}
     .scroll.nova{padding:calc(14px + var(--safe-area-inset-top, env(safe-area-inset-top, 0px))) var(--pad) 0;gap:0;-webkit-mask-image:linear-gradient(to bottom,#000 calc(100% - var(--botb) - 30px),transparent calc(100% - var(--botb)));mask-image:linear-gradient(to bottom,#000 calc(100% - var(--botb) - 30px),transparent calc(100% - var(--botb)))}
     .nova button{border:0;background:none;color:inherit;font:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
