@@ -195,10 +195,8 @@ export const novaStyles = css`
     :host{--nb:#131110;--nc:rgba(31,27,24,.86);--nc2:#29241f;--nl:rgba(255,255,255,.07);--tan:#a58f6f;--tan2:#c4ac88;--tanbg:rgba(196,172,136,.14);--t2:#a89e93;--t3:#7a7168;--warn:#e3b24c;--bad:#e27b5f;
       --card:rgba(31,27,24,.78);--card-on:rgba(196,172,136,.34);--line:rgba(255,255,255,.08);--accent:#c4ac88;background:var(--nb)}
     .bg::after{background:linear-gradient(to bottom,rgba(19,17,16,.55) 0%,rgba(19,17,16,.62) 45%,rgba(19,17,16,.8) 100%)}
-    .bg.hero{inset:0 0 auto 0;height:62%;animation:fadeIn .4s ease-out both}
-    .bg.hero::after{display:block!important;background:linear-gradient(rgba(19,17,16,.55) 0,rgba(19,17,16,.15) 24%,rgba(19,17,16,.12) 42%,rgba(19,17,16,.65) 72%,var(--nb) 100%)}
-    .bg.hero.rhero{height:100%}
-    .bg.hero.rhero::after{background:linear-gradient(rgba(19,17,16,.55) 0,rgba(19,17,16,.15) 24%,rgba(19,17,16,.18) 45%,rgba(19,17,16,.62) 70%,rgba(19,17,16,.86) 100%)}
+    .bg.hero{inset:0;animation:fadeIn .4s ease-out both}
+    .bg.hero::after{display:block!important;background:linear-gradient(rgba(19,17,16,.55) 0,rgba(19,17,16,.15) 24%,rgba(19,17,16,.18) 45%,rgba(19,17,16,.62) 70%,rgba(19,17,16,.86) 100%)}
     .nav.nhide{display:none}
     .scroll.nova{padding:calc(14px + var(--safe-area-inset-top, env(safe-area-inset-top, 0px))) var(--pad) 0;gap:0;-webkit-mask-image:linear-gradient(to bottom,#000 calc(100% - var(--botb) - 30px),transparent calc(100% - var(--botb)));mask-image:linear-gradient(to bottom,#000 calc(100% - var(--botb) - 30px),transparent calc(100% - var(--botb)))}
     .nova button{border:0;background:none;color:inherit;font:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
