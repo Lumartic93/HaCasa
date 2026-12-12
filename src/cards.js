@@ -433,7 +433,13 @@ export function humidifierCard(p, e) {
 /** appliance: a plug with a power sensor or a device with an operation-state sensor (auto-detected). tap = details, hold = details */
 export const APPLIANCE_ACTIVE = ["running", "waiting", "alert", "done"];
 /** energy (kWh, total_increasing) sensor on the same device as the plug, for today's use and hourly bars */
-export const energyOf = (p, dev) => dev ? Object.values(p.hass.entities || {}).map(e => p.hass.states[e.entity_id]).find(s => s && (p.hass.entities[s.entity_id]?.device_id === dev) && s.attributes.unit_of_measurement === "kWh" && s.attributes.state_class === "total_increasing") || null : null;
+export const energyOf = (p, dev) => {
+  if (!dev) return null;
+  // mehrere kWh-Zähler am Gerät (Wolf CHA: Verbrauch und erzeugte Wärme): den Stromverbrauch bevorzugen, Wärme/Vorjahr/Vortag zuletzt
+  const rank = id => /waerme|wärme|heat|erzeugt|energiemenge|vortag|vorjahr|vorvorjahr/.test(id) ? 3 : /verbrauch_aktuelles_jahr/.test(id) ? 0 : /verbrauch|consumption|energy$|energie$/.test(id) ? 1 : 2;
+  const c = Object.values(p.hass.entities || {}).map(e => p.hass.states[e.entity_id]).filter(s => s && p.hass.entities[s.entity_id]?.device_id === dev && s.attributes.unit_of_measurement === "kWh" && s.attributes.state_class === "total_increasing");
+  return c.sort((a, b) => rank(a.entity_id) - rank(b.entity_id))[0] || null;
+};
 const eur = v => "€ " + (Math.round(v * 100) / 100).toLocaleString(locale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 /** plug with a power meter: watts as the hero; bottom = sparkline (default) / timer chips / cost / hourly bars */
 function plugCard(p, a, st, title, cfg, acts) {

@@ -34,7 +34,7 @@ export function applianceState(hass, a, thr = 5) {
   return a.op ? opState(hass, a) : powerState(hass, { power: a.power.id, entity: a.switch?.id, threshold: thr });
 }
 function powerState(hass, a) {
-  const pw = num(hass.states[a.power]?.state), thr = a.threshold ?? 5, sw = a.entity ? hass.states[a.entity] : null;
+  const pw0 = num(hass.states[a.power]?.state), pw = pw0 != null && hass.states[a.power]?.attributes?.unit_of_measurement === "kW" ? pw0 * 1000 : pw0, thr = a.threshold ?? 5, sw = a.entity ? hass.states[a.entity] : null;
   if (pw == null) return { st: "unknown", label: t("Geen meting"), power: null };
   const m = memo.get(a.power) || { running: false, doneAt: null };
   const on = pw > thr;
@@ -49,7 +49,7 @@ function powerState(hass, a) {
 /* Home Connect operation states: inactive, ready, delayedstart, run, pause, actionrequired, finished, error, aborting
    (older versions report "BSH.Common.EnumType.OperationState.Run") */
 function opState(hass, a) {
-  const os = hass.states[a.op.id], sw = a.switch ? hass.states[a.switch.id] : null, power = a.power ? num(hass.states[a.power.id]?.state) : null;
+  const os = hass.states[a.op.id], sw = a.switch ? hass.states[a.switch.id] : null, power = a.power ? (v => v != null && hass.states[a.power.id]?.attributes?.unit_of_measurement === "kW" ? v * 1000 : v)(num(hass.states[a.power.id]?.state)) : null;
   const op = String(os?.state ?? "").split(".").pop().toLowerCase();
   const pct = a.progress ? num(hass.states[a.progress.id]?.state) : null;
   const fin = a.finish && !unavailable(hass.states[a.finish.id]) ? new Date(hass.states[a.finish.id].state) : null, end = fin && !isNaN(fin) && fin > Date.now() ? fin : null;

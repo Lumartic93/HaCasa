@@ -67,7 +67,9 @@ function classify(list, config = {}, hass = {}) {
     }
   }
   // appliance = a device with a power sensor and (a switch or an appliance-like name)
-  for (const pw of r.power) {
+  // pro Gerät zuerst die echte Stromaufnahme, Heiz-/Wärmeleistung (Wolf CHA …) zuletzt
+  const pwRank = e => /leistungsaufnahme|stromaufnahme|power_consumption/.test(e.id) ? 0 : /heiz|waerme|wärme|thermal|heat|sekundaer|sekundär/.test(e.id) ? 2 : 1;
+  for (const pw of [...r.power].sort((a, b) => pwRank(a) - pwRank(b))) {
     const dev = pw.reg.device_id; if (!dev) continue;
     const sw = r.switches.find(s => s.reg.device_id === dev);
     const dname = (pw.state?.attributes?.friendly_name || "") + " " + (sw?.state?.attributes?.friendly_name || "");

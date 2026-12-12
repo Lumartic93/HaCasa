@@ -421,7 +421,7 @@ class HacasaNova extends LitElement {
   async loadPlug(id, powerId, energyId) {
     if (this._plugBusy?.has(id)) return; (this._plugBusy ||= new Set()).add(id);
     const [hist, rows] = await Promise.all([fetchNumeric(this.hass, [powerId], 3), energyId ? hourlyToday(this.hass, energyId) : null]);
-    const sp = (hist[powerId] || []), peak = sp.length ? sp.reduce((a, b) => b.v > a.v ? b : a) : null;
+    const kw = this.hass.states[powerId]?.attributes?.unit_of_measurement === "kW", sp = (hist[powerId] || []).map(r => kw ? { ...r, v: r.v * 1000 } : r), peak = sp.length ? sp.reduce((a, b) => b.v > a.v ? b : a) : null;
     const today = rows ? rows.reduce((n, r) => n + (r.v || 0), 0) : null, maxH = rows ? Math.max(...rows.map(r => r.v || 0), 0.001) : 1;
     this.plugHist = { ...(this.plugHist || {}), [id]: { at: Date.now(), spark: sp, peak: peak ? { v: Math.round(peak.v), t: peak.t } : null, rows, today, maxH } };
     this._plugBusy.delete(id);
