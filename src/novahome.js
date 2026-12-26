@@ -46,7 +46,6 @@ function header(p, h) {
   return html`<header class="nh-top" ${pressDir(p, { tap: () => {}, hold: () => p.startEdit("home") })}>
     <div class="nh-av" @click=${() => p.openPopup({ type: "people" })}>${pic ? html`<img src=${pic} alt="">` : ni("person")}</div>
     <div class="nh-hi"><small>${greeting()},</small><b>${first || t("Thuis")}</b></div>
-    <button class="nh-rb" title=${t("Zoeken")} @click=${() => { p.searchOpen = true; }}>${ni("search")}</button>
     <button class="nh-rb" title="Hinweise" @click=${() => p.openPopup({ type: "attention" })}>${ni("bell")}${n ? html`<em>${n > 9 ? "9+" : n}</em>` : nothing}</button>
   </header>`;
 }
@@ -60,7 +59,6 @@ function security(p, h) {
     <div class="hd"><small>Sicherheit</small><span class="ib">${ni("shield")}</span></div>
     <h2>${title}</h2><div class="sub">${sub}</div>
     <div class="r">${alarm ? html`<span class="tg">${ni("shield")}${alarm}</span>` : nothing}
-      ${locks.length ? html`<span class="tg">${ni(unlocked.length ? "lock_open" : "lock")}${unlocked.length ? `${unlocked.length} offen` : "Zu"}</span>` : nothing}
       <span class="go"><ha-icon icon="mdi:arrow-right"></ha-icon></span></div>
   </div>`;
 }
@@ -108,14 +106,14 @@ function areas(p, h) {
   return html`<div class="nh-h"><b>Bereiche</b><div class="nh-seg">
       <button class=${tab === "rooms" ? "a" : ""} @click=${() => set("rooms")}>${ni("home")}Räume</button>
       <button class=${tab === "cats" ? "a" : ""} @click=${() => set("cats")}>${ni("shapes")}Kategorien</button></div></div>
-    <div class=${classMap({ "nh-tiles": true, scroll4: tab === "rooms" && rooms.length > 4 })}>${tab === "cats" ? cats : rooms}</div>`;
+    <div class=${classMap({ "nh-tiles": true, rows2: tab === "rooms" && rooms.length > 8 })}>${tab === "cats" ? cats : rooms}</div>`;
 }
 
 function energy(p) {
   const hs = p.hass.states, en = p.config.home?.energy || {}, b = houseBattery(p);
-  const stat = (id, ic, f) => { const s = hs[id]; if (!s) return nothing; const v = num(s.state); return html`<div>${ni(ic)}<b>${v == null ? s.state : f(v, s.attributes.unit_of_measurement)}</b></div>`; };
+  const stat = (id, ic, lbl, f) => { const s = hs[id]; if (!s) return nothing; const v = num(s.state); return html`<div>${ni(ic)}<span><small>${lbl}</small><b>${v == null ? s.state : f(v, s.attributes.unit_of_measurement)}</b></span></div>`; };
   const w = (v, u) => u === "kW" ? `${fmt(v)} kW` : `${Math.round(v)} W`;
-  const stats = [stat(en.solar, "solar", w), stat(en.power, "plug", w), stat(en.today, "chart", v => `${fmt(v)} kWh`)].filter(x => x !== nothing);
+  const stats = [stat(en.solar, "solar", "Solar", w), stat(en.power, "plug", "Netz", w), stat(en.today, "chart", "Heute", v => `${fmt(v)} kWh`)].filter(x => x !== nothing);
   if (!b && !stats.length) return nothing;
   const v = b ? num(b.state) : null, low = v != null && v < 20;
   return html`<div class="nh-h">${ni("electric", "hi")}<b>Energie</b><a @click=${() => p.goPath("__energie__")}>Details ›</a></div>
@@ -155,21 +153,16 @@ function cameras(p) {
 /** keys the new layout shows itself; everything else on the home page follows below as „Weitere Karten“ */
 const OWN_KEYS = new Set(["attention", "weather", "people", "security", "agenda", "waste", "energy"]);
 
-/** Statuszeile unter der Begrüßung: jedes Schloss mit seiner Tür, dazu offene Türen und Fenster. Tippen öffnet das Schloss bzw. Sicherheit. */
+/** Statuszeile unter der Begrüßung: jedes Schloss, Tippen öffnet es. Offene Türen und Fenster stehen in der Sicherheitskachel darunter. */
 const LOCK_ST = { locked: "abgeschlossen", unlocked: "aufgeschlossen", locking: "schließt …", unlocking: "öffnet …", open: "offen", opening: "öffnet …", jammed: "blockiert" };
-function statusLine(p, h) {
-  const locks = p.rooms.flatMap(r => r.ents.locks), chips = [], doorOf = new Set();
+function statusLine(p) {
+  const locks = p.rooms.flatMap(r => r.ents.locks), chips = [];
   for (const e of locks) {
     const s = p.hass.states[e.id]; if (!s) continue;
-    const door = e.reg?.device_id ? h.doors.find(d => d.reg?.device_id === e.reg.device_id) : null; if (door) doorOf.add(door.id);
     const nm = (s.attributes.friendly_name || e.id).replace(/\s*[-–:]?\s*(smart\s*lock|schloss|lock)$/i, "") || "Schloss";
-    const ok = s.state === "locked", bad = ["unlocked", "open", "jammed"].includes(s.state) || (door && isOn(door.state));
-    chips.push(html`<button class=${classMap({ ok, bad })} @click=${() => p.openPopup({ type: "lock", e })}>${ni(ok ? "lock" : "lock_open")}<b>${nm}</b><span>${unavailable(s) ? "nicht erreichbar" : [door && isOn(door.state) ? "Tür offen" : null, LOCK_ST[s.state] || s.state].filter(Boolean).join(" · ")}</span></button>`);
+    const ok = s.state === "locked", bad = ["unlocked", "open", "jammed"].includes(s.state);
+    chips.push(html`<button class=${classMap({ ok, bad })} @click=${() => p.openPopup({ type: "lock", e })}>${ni(ok ? "lock" : "lock_open")}<b>${nm}</b><span>${unavailable(s) ? "nicht erreichbar" : LOCK_ST[s.state] || s.state}</span></button>`);
   }
-  const doors = h.doorsOpen.filter(d => !doorOf.has(d.id)), wins = h.windowsOpen;
-  if (doors.length) chips.push(html`<button class="bad" @click=${() => p.openPopup({ type: "security" })}>${ni("door")}<b>${doors.length === 1 ? (doors[0].state?.attributes?.friendly_name || "Tür") : `${doors.length} Türen`}</b><span>offen</span></button>`);
-  if (wins.length) chips.push(html`<button class="bad" @click=${() => p.openPopup({ type: "security" })}>${ni("window")}<b>${wins.length === 1 ? (wins[0].state?.attributes?.friendly_name || "Fenster") : `${wins.length} Fenster`}</b><span>offen</span></button>`);
-  else if (h.windows.length) chips.push(html`<button class="ok" @click=${() => p.openPopup({ type: "security" })}>${ni("window")}<b>Fenster</b><span>alle zu</span></button>`);
   return chips.length ? html`<div class="nh-st">${chips}</div>` : nothing;
 }
 
@@ -178,7 +171,7 @@ export function renderNovaHome(p, h, list) {
   const rest = list.filter(c => !OWN_KEYS.has(c.key) && !c.key.startsWith("camera.") && !(b && c.key.startsWith("graph:") && (p.config.graphs || []).find(g => "graph:" + g.id === c.key)?.entity === b.entity_id));
   return html`<div class="scroll nova">
     ${header(p, h)}
-    ${statusLine(p, h)}
+    ${statusLine(p)}
     <div class="nh-hero">${security(p, h)}${weather(p, h)}</div>
     ${areas(p, h)}
     ${energy(p)}
@@ -192,7 +185,7 @@ export function renderNovaHome(p, h, list) {
 export const novaStyles = css`
   .ni{display:inline-block;width:20px;height:20px;flex:none;background:currentColor;-webkit-mask:var(--m) center/contain no-repeat;mask:var(--m) center/contain no-repeat}
   @media (max-width:900px){
-    :host{--nb:#131110;--nc:rgba(31,27,24,.86);--nc2:#29241f;--nl:rgba(255,255,255,.07);--tan:#a58f6f;--tan2:#c4ac88;--tanbg:rgba(196,172,136,.14);--t2:#a89e93;--t3:#7a7168;--warn:#e3b24c;--bad:#e27b5f;
+    :host{--nb:#131110;--nc:rgba(31,27,24,.86);--nc2:#29241f;--nl:rgba(255,255,255,.07);--tan:#a58f6f;--tan2:#c4ac88;--tanbg:rgba(196,172,136,.14);--t2:#a89e93;--t3:#978d82;--warn:#e3b24c;--bad:#e27b5f;
       --card:rgba(31,27,24,.78);--card-on:rgba(196,172,136,.34);--line:rgba(255,255,255,.08);--accent:#c4ac88;background:var(--nb)}
     .bg::after{background:linear-gradient(to bottom,rgba(19,17,16,.55) 0%,rgba(19,17,16,.62) 45%,rgba(19,17,16,.8) 100%)}
     .bg.hero{inset:0;animation:fadeIn .4s ease-out both}
@@ -233,8 +226,8 @@ export const novaStyles = css`
     .nh-seg button{height:28px;padding:0 11px;border-radius:14px;display:flex;align-items:center;gap:5px;font-size:12.5px;color:var(--t3)}.nh-seg .ni{width:13px;height:13px}
     .nh-seg button.a{background:var(--nc2);color:#fff;box-shadow:0 0 0 1px rgba(196,172,136,.35) inset}.nh-seg button.a .ni{color:var(--tan2)}
     .nh-tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;flex:none}
-    .nh-tiles.scroll4{display:flex;overflow-x:auto;scrollbar-width:none;margin:0 calc(-1 * var(--pad));padding:0 var(--pad);scroll-snap-type:x mandatory;scroll-padding:0 var(--pad);touch-action:pan-x pan-y}
-    .nh-tiles.scroll4::-webkit-scrollbar{display:none}.nh-tiles.scroll4 .nh-tile{flex:0 0 calc((100% - 30px) / 4.4);scroll-snap-align:start}
+    .nh-tiles.rows2{grid-template:repeat(2,auto) / none;grid-auto-flow:column;grid-auto-columns:calc((100% - 30px) / 3.7);overflow-x:auto;scrollbar-width:none;margin:0 calc(-1 * var(--pad));padding:0 var(--pad);scroll-snap-type:x proximity;scroll-padding:0 var(--pad);touch-action:pan-x pan-y}
+    .nh-tiles.rows2::-webkit-scrollbar{display:none}.nh-tiles.rows2 .nh-tile{scroll-snap-align:start}
     .nh-tile{position:relative;height:80px;border-radius:22px!important;background:var(--nc)!important;border:1px solid var(--nl)!important;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;color:var(--t2)!important;font-size:11.5px!important;padding:0 4px!important}
     .nh-tile .ni,.nh-tile ha-icon{width:22px;height:22px;--mdc-icon-size:22px;color:var(--tan2)}
     .nh-tile span{max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.nh-tile small{font-size:10px;color:var(--t3);margin-top:-3px;white-space:nowrap}
@@ -246,7 +239,7 @@ export const novaStyles = css`
     .nh-bat small,.nh-nx small{font-size:11.5px;color:var(--t3)}.nh-bat .v{display:flex;align-items:baseline;gap:8px}.nh-bat .v b{font-size:25px;font-weight:600;letter-spacing:-.8px}.nh-bat em{font-style:normal;font-size:12px;font-weight:600;color:var(--bad)}
     .nh-bar{height:5px;border-radius:3px;background:rgba(255,255,255,.08);margin-top:12px;overflow:hidden}.nh-bar i{display:block;height:100%;border-radius:3px;background:linear-gradient(90deg,var(--tan),var(--tan2))}.nh-bar.low i{background:var(--bad)}
     .nh-ms{display:grid;grid-template-columns:repeat(3,1fr)}.nh-ms.top{margin-top:14px;padding-top:12px;border-top:1px solid var(--nl)}
-    .nh-ms div{display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--t2);white-space:nowrap}.nh-ms .ni{width:15px;height:15px;color:var(--tan2)}.nh-ms b{color:#fff;font-weight:600}
+    .nh-ms div{display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--t2);white-space:nowrap}.nh-ms .ni{width:15px;height:15px;color:var(--tan2)}.nh-ms span{min-width:0}.nh-ms small{display:block;font-size:11px;color:var(--t3);line-height:1.2}.nh-ms b{color:#fff;font-weight:600}
     .nh-g{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;flex:none}
     .nh-nx{min-width:0;overflow:hidden;display:flex;align-items:center;gap:11px;padding:12px 14px;min-height:64px}.nh-nx>div{min-width:0}.nh-nx small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.nh-nx b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;font-size:14.5px;font-weight:600;line-height:1.25;overflow:hidden;overflow-wrap:anywhere}
     .nh-cam{position:relative;height:96px;border-radius:22px;overflow:hidden;background:linear-gradient(160deg,#4a423a,#221e1b);border:1px solid var(--nl);cursor:pointer}

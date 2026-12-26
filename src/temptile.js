@@ -58,7 +58,7 @@ export const tempTileStyles = css`
     .nt .sp svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
     .nt .ft{display:flex;flex-direction:column;min-width:0}
     .nt .ft b{font-size:14px;font-weight:600;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-    .nt .ft span{font-size:11.5px;color:var(--t3,#7a7168);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .nt .ft span{font-size:11.5px;color:var(--t3,#978d82);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
     .cgrid .nt{height:132px}
     @media (min-width:901px){ .cgrid .nt{height:150px} .nt .v{font-size:28px} }
 `;

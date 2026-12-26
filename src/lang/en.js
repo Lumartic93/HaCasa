@@ -89,7 +89,7 @@ export default {
   // added for the first release
   "Terug": "Back",
   "Geen": "None",
-  "Laatst": "Last",
+  "Laatst": "Last", "houd vast voor details": "hold for details", "Openen": "Open",
   "Zon": "Solar",
   "nog nooit gestart": "never triggered",
   "Half": "Half",

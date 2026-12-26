@@ -213,6 +213,9 @@ export function renderPopup(p, pop) {
           ${range(t("Verzadiging"), Math.round(hs[1] || 0), v => set({ hs_color: [hs[0], v] }))}` : nothing}
         ${ct ? html`<div class="prow"><span>${t("Kleurtemperatuur")}</span><b>${kelvin ? kelvin + " K" : "–"}</b><input type="range" class="ct" min=${kmin} max=${kmax} .value=${String(kelvin || kmin)} @change=${e => set({ color_temp_kelvin: +e.target.value })}></div>` : nothing}
         ${ct ? modes([{ label: t("Warm"), on: !inColor && kelvin && kelvin < 3200, go: () => set({ color_temp_kelvin: Math.max(kmin, 2700) }) }, { label: t("Neutraal"), on: !inColor && kelvin >= 3200 && kelvin < 4800, go: () => set({ color_temp_kelvin: 4000 }) }, { label: t("Koel"), on: !inColor && kelvin >= 4800, go: () => set({ color_temp_kelvin: Math.min(kmax, 5500) }) }], "n3") : nothing}
+        ${pop.e.members?.length ? html`<div class="prow" style="margin-top:18px"><span>${t("Lampen")}</span><b>${t("houd vast voor details")}</b></div><ul style="margin-top:8px">${pop.e.members.map(id => { const m = hass.states[id]; if (!m) return nothing;
+          const e = { id, state: m, reg: hass.entities?.[id] || {} }, mOn = isOn(m), off = unavailable(m);
+          return html`<li class=${classMap({ tap: true, on: mOn })} ${pressDir(p, { tap: () => { if (!off) p.call("light", "toggle", { entity_id: id }); }, hold: () => p.openPopup({ type: "light", e, back: pop }) })}><img class="ico" src=${icon("lamp")} alt=""><div>${label(p, e).split(/\s+[-–]\s+/).pop()}</div><span class="st">${off ? t("Onbereikbaar") : mOn ? (m.attributes.brightness != null ? `${Math.round(m.attributes.brightness / 2.55)}%` : t("Aan")) : t("Uit")}</span></li>`; })}</ul>` : nothing}
         <ul>${li("mdi:history", on ? t("Aan sinds") : t("Uit sinds"), relTime(s.last_changed))}${s.attributes.brightness ? li("mdi:brightness-6", t("Helderheid"), `${pct}%`) : nothing}</ul>`);
     }
     case "strip": {
@@ -263,7 +266,7 @@ export function renderPopup(p, pop) {
       const s = hass.states[pop.e.id], pos = num(s.attributes.current_position);
       const call = (svc, data = {}) => p.call("cover", svc, { entity_id: pop.e.id, ...data });
       return wrap(roomName, label(p, pop.e), { open: t("Open"), closed: t("Dicht"), opening: t("Gaat open"), closing: t("Gaat dicht") }[s.state] || s.state, html`
-        ${modes([{ label: t("Open"), go: () => call("open_cover") }, { label: t("Stop"), go: () => call("stop_cover") }, { label: t("Dicht"), go: () => call("close_cover") }, { label: t("Half"), go: () => call("set_cover_position", { position: 50 }) }])}
+        ${modes([{ label: t("Openen"), go: () => call("open_cover") }, { label: t("Stop"), go: () => call("stop_cover") }, { label: t("Sluiten"), go: () => call("close_cover") }, { label: t("Half"), go: () => call("set_cover_position", { position: 50 }) }])}
         ${pos != null ? range(t("Positie"), pos, v => call("set_cover_position", { position: v })) : nothing}
         <ul>${li("mdi:history", t("Laatst bewogen"), relTime(s.last_changed))}</ul>`);
     }

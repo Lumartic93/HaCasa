@@ -1,14 +1,14 @@
 // Search bar under the navigation: rooms, pages and entities. Tap = open the matching popup (or HA's dialog).
 import { html, nothing } from "lit";
 import { anyIco } from "./cards.js";
-import { t } from "./i18n.js";
+import { t, locale } from "./i18n.js";
 import { domain, num, isOn, unavailable, icon } from "./util.js";
 import { PAGES } from "./pages.js";
 
 const DOM_ICON = { light: "mdi:lightbulb-outline", switch: "mdi:power-socket-eu", media_player: "mdi:speaker", cover: "mdi:window-shutter", climate: "mdi:thermostat", fan: "mdi:fan", lock: "mdi:lock-outline", vacuum: "mdi:robot-vacuum", humidifier: "mdi:air-humidifier", camera: "mdi:cctv", binary_sensor: "mdi:radiobox-marked", sensor: "mdi:gauge", scene: "mdi:palette-outline", script: "mdi:script-text-outline", automation: "mdi:robot-outline", person: "mdi:account-outline", input_boolean: "mdi:toggle-switch-outline", update: "mdi:update", weather: "mdi:weather-partly-cloudy", calendar: "mdi:calendar-blank-outline" };
 const QUIET = new Set(["zone", "sun", "event", "tts", "stt", "conversation", "device_tracker", "number", "select", "button", "input_number", "input_select", "input_text", "input_datetime", "image", "todo", "siren", "text", "time", "date", "datetime"]);
 
-const stateText = s => unavailable(s) ? t("Onbereikbaar") : s.state === "on" ? t("Aan") : s.state === "off" ? t("Uit") : num(s.state) != null ? `${s.state}${s.attributes.unit_of_measurement ? " " + s.attributes.unit_of_measurement : ""}` : s.state.length <= 14 ? s.state : "";
+const stateText = (p, s) => p.hass.formatEntityState ? p.hass.formatEntityState(s) : unavailable(s) ? t("Onbereikbaar") : s.state === "on" ? t("Aan") : s.state === "off" ? t("Uit") : num(s.state) != null ? `${s.state}${s.attributes.unit_of_measurement ? " " + s.attributes.unit_of_measurement : ""}` : s.state.length <= 14 ? s.state : "";
 
 /** open the panel's own popup for an entity when it has one, otherwise HA's more-info */
 export function openFor(p, s, m) {
@@ -40,9 +40,9 @@ export function searchResults(p, q) {
     const n = s.attributes.friendly_name || s.entity_id;
     if (!hit(n) && !hit(s.entity_id)) continue;
     const m = inRoom.get(s.entity_id);
-    hits.push({ label: n, sub: m ? m.r.name : d.replace(/_/g, " "), icon: (p.config.cards || {})[s.entity_id]?.icon || s.attributes.icon || DOM_ICON[d] || "mdi:circle-outline", state: stateText(s), rank: (starts(n) ? 0 : 2) + (m ? 0 : 1), go: () => { p.search = ""; openFor(p, s, m); } });
+    hits.push({ label: n, sub: m ? m.r.name : (p.hass.localize?.(`component.${d}.entity_component._.name`) || d.replace(/_/g, " ")), icon: (p.config.cards || {})[s.entity_id]?.icon || s.attributes.icon || DOM_ICON[d] || "mdi:circle-outline", state: stateText(p, s), rank: (starts(n) ? 0 : 2) + (m ? 0 : 1), go: () => { p.search = ""; openFor(p, s, m); } });
   }
-  return hits.sort((a, b) => a.rank - b.rank || a.label.localeCompare(b.label, "nl"));
+  return hits.sort((a, b) => a.rank - b.rank || a.label.localeCompare(b.label, locale()));
 }
 
 export function searchBar(p) {
@@ -72,7 +72,7 @@ export const searchStyles = `
   .sres li:hover{background:rgba(255,255,255,.1)}
   .sres li ha-icon{--mdc-icon-size:22px}
   .sres li small{display:block;font-size:12px;font-weight:500;opacity:.7}
-  .sres li .st{font-size:12px;font-weight:700;letter-spacing:1px;text-transform:uppercase;opacity:.8;white-space:nowrap}
+  .sres li .st{font-size:12px;font-weight:600;opacity:.8;white-space:nowrap;max-width:38vw;overflow:hidden;text-overflow:ellipsis}
   .sres li.none{cursor:default;opacity:.7;grid-template-columns:1fr}
   @media (max-width:900px){ .nav .searchbar{left:0;right:0;transform:none;width:auto} }
 `;

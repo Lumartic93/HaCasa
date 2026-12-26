@@ -19,6 +19,7 @@ import { renderPills, pillTemplates } from "./pills.js";
 import { iconPicker } from "./iconpicker.js";
 import { quickRow, watchTriggers, presetCard, selfUpdate } from "./features.js";
 import { searchBar, openFor } from "./search.js";
+import { swipeClose, trackLayer, onBack } from "./sheet.js";
 import { graphCard } from "./graph.js";
 import { fetchNumeric, batteryEta, modeList } from "./extras3.js";
 import { airCard, solarTodayId } from "./cards2.js";
@@ -78,6 +79,7 @@ class HacasaNova extends LitElement {
     this._onResize = () => { clearTimeout(this._rsT); this._rsT = setTimeout(() => this.requestUpdate(), 150); }; addEventListener("resize", this._onResize);
     this._mq = matchMedia("(max-width:900px)"); this._mq.addEventListener("change", this._onResize);   // phone ⇄ desktop layout is decided in render()
     this._idleT = setInterval(() => { const m = +(this.config.idleMinutes ?? 0); if (m > 0 && !this.idle && Date.now() - this._lastActivity > m * 60000) this.idle = true; }, 5000);
+    this._pullH = swipeClose(this); this._onBack = () => onBack(this); addEventListener("popstate", this._onBack);
     // swipe between rooms (touch only, outside the card strip and never while dragging a slider)
     this._swipeDown = e => { if (e.pointerType !== "touch" || e.composedPath().some(el => el.classList && (el.type === "range" || el.classList.contains("nr-master") || el.classList.contains("strip") || el.classList.contains("overlay") || el.classList.contains("page") || el.classList.contains("settings") || el.classList.contains("nav")))) { this._sw = null; return; } this._sw = { x: e.clientX, y: e.clientY, t: Date.now() }; };
     this._swipeUp = e => { if (!this._sw) return; const dx = e.clientX - this._sw.x, dy = e.clientY - this._sw.y, dt = Date.now() - this._sw.t; this._sw = null; if (dt < 600 && Math.abs(dx) > 70 && Math.abs(dy) < 50) this.swipe(dx < 0 ? 1 : -1); };
@@ -86,7 +88,7 @@ class HacasaNova extends LitElement {
     this.addEventListener("pointerdown", e => { if (this.navFloor != null && !this.drawer && !e.composedPath().some(el => el.classList?.contains("fl"))) this.navFloor = null; });
     this.addEventListener("pointerdown", e => { if (this.drawer && !e.composedPath().some(el => el.classList?.contains("links") || el.classList?.contains("rtab") || el.classList?.contains("rsheet"))) this.drawer = false; });
   }
-  disconnectedCallback() { super.disconnectedCallback(); clearTimeout(this._userRetry); if (this.userConfig === undefined) this._userLoaded = false; clearInterval(this._clock); clearInterval(this._ticker); clearInterval(this._idleT); removeEventListener("keydown", this._onKey); removeEventListener("resize", this._onResize); this._mq?.removeEventListener("change", this._onResize); if (this._onHash) removeEventListener("hashchange", this._onHash); for (const ev of ["pointerdown", "pointermove", "keydown", "wheel", "touchstart"]) removeEventListener(ev, this._activity); this._unsubNotif?.(); }
+  disconnectedCallback() { super.disconnectedCallback(); removeEventListener("popstate", this._onBack); clearTimeout(this._userRetry); if (this.userConfig === undefined) this._userLoaded = false; clearInterval(this._clock); clearInterval(this._ticker); clearInterval(this._idleT); removeEventListener("keydown", this._onKey); removeEventListener("resize", this._onResize); this._mq?.removeEventListener("change", this._onResize); if (this._onHash) removeEventListener("hashchange", this._onHash); for (const ev of ["pointerdown", "pointermove", "keydown", "wheel", "touchstart"]) removeEventListener(ev, this._activity); this._unsubNotif?.(); }
   wake() { this.idle = false; this._lastActivity = Date.now(); }
   /** go to the previous/next room in nav order (home is before the first room) */
   swipe(dir) { const order = [null, ...this.rooms]; const i = order.findIndex(r => (r?.id || null) === (this.room?.id || null)); const n = order[i + dir]; if (n !== undefined) this.go(n); }
@@ -207,6 +209,7 @@ class HacasaNova extends LitElement {
 
   updated() {
     if (this._viewSwitch) { this._viewSwitch = false; requestAnimationFrame(() => { this.style.transform = "translateZ(0)"; requestAnimationFrame(() => { this.style.transform = ""; }); }); }
+    trackLayer(this);
     afterRender(this);
   }
 
@@ -525,7 +528,7 @@ class HacasaNova extends LitElement {
       ${this.hass.connected === false ? html`<div class="offline"><ha-icon icon="mdi:lan-disconnect"></ha-icon>${t("Geen verbinding met Home Assistant")}</div>` : nothing}
       ${this.toast ? html`<div class=${classMap({ toast: true, info: this.toastCls === "info", ok: this.toastCls === "ok", out: !!this.toastOut })}>${this.toastCls === "ok" ? html`<ha-icon icon="mdi:check-circle-outline"></ha-icon>` : nothing}${this.toast}</div>` : nothing}
       ${this.idle ? idleScreen(this) : nothing}
-      ${this.popup ? html`<div class="overlay" @click=${e => { if ((e.target.classList.contains("overlay") && this.popup?.type !== "wizard") || e.target.closest?.("[data-close]")) this.popup = null; }}>${this.safePopup()}</div>` : nothing}
+      ${this.popup ? html`<div class="overlay" @touchstart=${this._pullH.start} @touchmove=${this._pullH.move} @touchend=${this._pullH.end} @touchcancel=${this._pullH.cancel} @click=${e => { if ((e.target.classList.contains("overlay") && this.popup?.type !== "wizard") || e.target.closest?.("[data-close]")) this.popup = null; }}>${this.safePopup()}</div>` : nothing}
       ${iconPicker(this)}
     `;
   }
@@ -566,7 +569,8 @@ class HacasaNova extends LitElement {
   /** phone room picker: a sheet above the bottom bar (outside the top nav, so no stacking context can clip it). Floors top to bottom as headings, rooms as a two-column grid. */
   renderRoomSheet(room) {
     const groups = this.floorGroups.length > 1 ? [...this.floorGroups].reverse() : [{ id: "_all", name: "", rooms: this.rooms }];
-    const pick = r => html`<a class=${classMap({ active: room?.id === r.id })} @click=${() => this.go(r)}><span class="ri">${roomIcon(this, r)}</span><span class="rn">${r.name}</span></a>`;
+    const info = r => [r.temp != null ? `${r.temp.toLocaleString(locale(), { maximumFractionDigits: 1 })}°` : "", r.lightsOn ? t("{n} aan", { n: r.lightsOn }) : ""].filter(Boolean).join(" · ");
+    const pick = r => html`<a class=${classMap({ active: room?.id === r.id })} @click=${() => this.go(r)}><span class="ri">${roomIcon(this, r)}</span><span class="rn">${r.name}${info(r) ? html`<small>${info(r)}</small>` : nothing}</span>${r.lightsOn ? html`<i class="lt"></i>` : nothing}</a>`;
     return html`<div class="rscrim"></div>
       <div class="rsheet pill">${groups.map(g => html`<section>${g.name ? html`<h3>${g.name}</h3>` : nothing}<div class="rg">${g.rooms.map(pick)}</div></section>`)}</div>`;
   }

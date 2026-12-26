@@ -7,7 +7,7 @@ export const novaTheme = css`
   :host([nvc]){
     --sel:#c4ac88;--sel-fg:#1b1612;--line:rgba(255,255,255,.07);--line-on:rgba(196,172,136,.42);--accent:#c4ac88;
     --card:rgba(33,28,24,.9);--card-on:rgba(196,172,136,.26);--fg-2:#b5ab9f;--fg-3:#877d72;--r:22px;--r-sm:16px;
-    --tan:#a58f6f;--tan2:#c4ac88;--nc:rgba(31,27,24,.86);--nc2:#29241f;--nl:rgba(255,255,255,.07);--t2:#a89e93;--t3:#7a7168;--tanbg:rgba(196,172,136,.14);
+    --tan:#a58f6f;--tan2:#c4ac88;--nc:rgba(31,27,24,.86);--nc2:#29241f;--nl:rgba(255,255,255,.07);--t2:#a89e93;--t3:#978d82;--tanbg:rgba(196,172,136,.14);
     background:#131110;
   }
   /* backgrounds: pages and rooms without a photo get the warm dark surface; photos keep their warm wash */
@@ -82,6 +82,14 @@ export const novaTheme = css`
     :host([nv]) .popup li .slider input[type=range]{margin:-12px 0}
     :host([nv]) input[type=range].ls{margin:-2px 0 -10px;vertical-align:top}
     :host([nv]) .nr-master input[type=range]{padding:20px 0;margin:-20px 0;border-radius:2px/22px}
+    /* Suche: Treffer über die volle Breite, nicht nur über dem Eingabefeld */
+    :host([nv]) .bnav .sres{position:absolute;left:0;right:0;bottom:calc(100% + 8px);margin:0;background:rgba(28,24,21,.97);border:1px solid var(--nl)}
+    /* Dialoge: Griff zum Herunterwischen, lange Beschriftungen ohne Abschneiden */
+    :host([nv]) .popup:not(.wiz)::before{content:"";display:block;width:36px;height:4px;border-radius:2px;background:rgba(255,255,255,.2);margin:-14px auto 10px}
+    :host([nv]) .popup .modes button{padding-left:2px;padding-right:2px;font-size:12.5px}
+    :host([nv]) .popup .prow{grid-template-columns:auto auto;justify-content:space-between}
+    :host([nv]) .popup .prow>b{text-align:right}
+    :host([nv]) .card.air .lbl.gauges small{font-size:8.5px;letter-spacing:0;text-transform:none}
     :host([nv]) .nh-h a{padding:14px 6px;margin:-14px -6px -14px auto}
     :host([nv]) .nh-seg button{height:34px}
     :host([nv]) .settings .phead h1{font-size:30px;letter-spacing:-.8px}

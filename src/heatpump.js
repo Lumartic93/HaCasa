@@ -71,12 +71,12 @@ export const heatPumpStyles = css`
   .nhp .hm div{display:flex;flex-direction:column}
   .nhp .hm b{font-size:30px;font-weight:600;letter-spacing:-.8px;line-height:1;font-variant-numeric:tabular-nums}
   .nhp .hm div + div b{color:var(--t2,#a89e93)}
-  .nhp .hm span{font-size:12px;color:var(--t3,#7a7168);margin-top:5px}
+  .nhp .hm span{font-size:12px;color:var(--t3,#978d82);margin-top:5px}
   .nhp .hg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
   .nhp .hs{background:rgba(255,255,255,.04);border:1px solid var(--nl,rgba(255,255,255,.07));border-radius:14px;padding:9px 8px 8px;display:flex;flex-direction:column;gap:3px;min-width:0}
   .nhp .hs .ni{width:14px;height:14px;color:#c4ac88}
   .nhp .hs b{font-size:15px;font-weight:600;white-space:nowrap}
   .nhp .hs b small{font-size:10.5px;font-weight:500;color:var(--t2,#a89e93);margin-left:2px}
-  .nhp .hs span{font-size:10.5px;color:var(--t3,#7a7168);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .nhp .hs span{font-size:10.5px;color:var(--t3,#978d82);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   @media (max-width:600px){ .nhp .hg{grid-template-columns:repeat(2,minmax(0,1fr))} .nhp .hm b{font-size:28px} }
 `;

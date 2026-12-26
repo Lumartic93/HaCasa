@@ -57,7 +57,16 @@ const catPage = key => p => {
   const secs = p.rooms.map(r => ({ r, c: per(r) })).filter(x => x.c.length);
   const n = secs.reduce((a, x) => a + x.c.length, 0);
   const subs = { licht: `${p.home?.lightsOn?.length ?? 0} von ${p.home?.lights?.length ?? 0} an`, klima: `${n} in ${secs.length} Räumen`, beschattung: `${n} in ${secs.length} Räumen`, medien: `${n} Geräte` };
-  return { sub: subs[key], body: secs.length ? secs.map(x => sec(x.r.name, x.c)) : html`<div class="empty">Nichts gefunden</div>` };
+  // Sammelaktionen: Licht sofort aus, Rollläden erst nach Rückfrage; Tore, Türen und Fenster fahren nie mit
+  const btn = (ic, label, go) => html`<button class="pill hab all" @click=${go}><ha-icon icon=${ic}></ha-icon><span>${label}</span></button>`;
+  let tools = nothing;
+  if (key === "licht") { const on = p.rooms.flatMap(r => r.ents.lights.filter(vis)).filter(e => isOn(p.hass.states[e.id])).map(e => e.id); if (on.length) tools = btn("mdi:power", "Alle aus", () => p.call("light", "turn_off", { entity_id: on })); }
+  if (key === "beschattung") {
+    const ids = p.rooms.flatMap(r => r.ents.covers.filter(vis)).map(e => p.hass.states[e.id]).filter(s => s && !unavailable(s) && !["garage", "gate", "door", "window"].includes(s.attributes.device_class)).map(s => s.entity_id);
+    const all = (svc, what) => () => p.openPopup({ type: "confirm", title: "Beschattung", big: what, sub: `${ids.length} Rollläden und Raffstores fahren gleichzeitig. Tore, Türen und Fenster bleiben, wie sie sind.`, okLabel: "Ja", ok: () => p.call("cover", svc, { entity_id: ids }) });
+    if (ids.length > 1) tools = html`${btn("mdi:arrow-up", "Alle auf", all("open_cover", "Alle auf?"))}${btn("mdi:arrow-down", "Alle zu", all("close_cover", "Alle zu?"))}`;
+  }
+  return { sub: subs[key], tools, body: secs.length ? secs.map(x => sec(x.r.name, x.c)) : html`<div class="empty">Nichts gefunden</div>` };
 };
 
 /* Klima: Thermostate (zum Regeln) getrennt von reinen Temperatursensoren (zum Ablesen, mit Verlauf).
@@ -208,7 +217,7 @@ function sensors(p) {
   const eta = p.battEta || {}, more = id => () => p.moreInfo(id);
   const trend = e => { const h = p.lightHist?.[e.id]; if (!h) { p.loadLightHist(e.id); return html`<div class="tr"></div>`; } const g = Array.from({ length: 8 }, (_, i) => (h.bars[(new Date().getHours() + 1 + i * 3) % 24] + h.bars[(new Date().getHours() + 2 + i * 3) % 24] + h.bars[(new Date().getHours() + 3 + i * 3) % 24]) / 3); return html`<div class="tr">${g.map(v => html`<i class=${classMap({ on: v > 0 })} style="height:${Math.max(10, v * 100)}%"></i>`)}</div>`; };
   const R = {
-    temp: (e, r, withRoom) => srow({ icon: "mdi:thermometer", svg: "thermometer", name: label(p, e), sub: withRoom ? r.name : "", val: num(e.state?.state)?.toFixed(1) ?? "?", unit: "°", tap: more(e.id) }),
+    temp: (e, r, withRoom) => srow({ icon: "mdi:thermometer", svg: "thermometer", name: label(p, e), sub: withRoom ? r.name : "", val: num(e.state?.state)?.toLocaleString(locale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 }) ?? "?", unit: "°", tap: more(e.id) }),
     hum: (e, r, withRoom) => srow({ icon: "mdi:water-outline", svg: "water", name: label(p, e), sub: withRoom ? r.name : "", val: Math.round(num(e.state?.state) ?? 0), unit: "%", tap: more(e.id) }),
     door: (e, r, withRoom, kind) => srow({ icon: kind === "window" ? "mdi:window-closed-variant" : "mdi:door", svg: kind === "window" ? "window" : "door", name: label(p, e), sub: `${withRoom ? r.name + " · " : ""}${isOn(e.state) ? t("open sinds {t}", { t: relTime(e.state?.last_changed) }) : t("dicht sinds {t}", { t: relTime(e.state?.last_changed) })}`, tr: trend(e), pill: unavailable(e.state) ? t("Offline") : isOn(e.state) ? t("Open") : t("Dicht"), on: isOn(e.state), dim: unavailable(e.state), tap: more(e.id) }),
     motion: (e, r, withRoom) => srow({ icon: "mdi:motion-sensor", svg: "motion", name: label(p, e), sub: `${withRoom ? r.name + " · " : ""}${isOn(e.state) ? t("beweging nu") : t("laatst {t}", { t: relTime(e.state?.last_changed) })}${p.lightHist?.[e.id] ? ` · ${p.lightHist[e.id].count}× ${t("vandaag")}` : ""}`, tr: trend(e), pill: isOn(e.state) ? t("Nu") : t("Rustig"), on: isOn(e.state), dim: unavailable(e.state), tap: more(e.id) }),
@@ -331,7 +340,8 @@ export const pageStyles = `
   .popup .stream{display:block;width:100%;max-width:100%;border-radius:var(--r);margin-top:14px;background:rgba(0,0,0,.3);min-height:200px}
   @media (max-width:520px){
     .kpi .n{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.25;font-size:12px;padding-right:0}
-    .kpi .spk{bottom:auto;top:42px;height:22px}
+    .kpi .spk{bottom:auto;top:42px;width:52px;height:22px}
+    .ptools{flex-wrap:wrap}
   }
   @media (max-width:900px){
     .page{position:static;flex:1;min-height:0;overflow:auto;padding:calc(124px + var(--safe-area-inset-top, env(safe-area-inset-top, 0px))) var(--pad) calc(60px + var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)))}
@@ -350,6 +360,8 @@ export const pageStyles = `
     .sec{margin-top:20px}
     .cgrid{grid-template-columns:1fr 1fr;gap:6px}
     .cgrid .card{height:120px}
+    .cgrid .card.media{height:136px}
+    .cgrid .card.media .n{-webkit-line-clamp:1;white-space:nowrap;text-overflow:ellipsis}
     .cgrid .card .n{font-size:14px}
     .cgrid .card .s{font-size:12px}
     .cgrid .card.kpi .s{font-size:22px}
