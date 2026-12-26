@@ -78,8 +78,8 @@ class HacasaNova extends LitElement {
     this._onResize = () => { clearTimeout(this._rsT); this._rsT = setTimeout(() => this.requestUpdate(), 150); }; addEventListener("resize", this._onResize);
     this._mq = matchMedia("(max-width:900px)"); this._mq.addEventListener("change", this._onResize);   // phone ⇄ desktop layout is decided in render()
     this._idleT = setInterval(() => { const m = +(this.config.idleMinutes ?? 0); if (m > 0 && !this.idle && Date.now() - this._lastActivity > m * 60000) this.idle = true; }, 5000);
-    // swipe between rooms (touch only, outside the card strip)
-    this._swipeDown = e => { if (e.pointerType !== "touch" || e.composedPath().some(el => el.classList && (el.classList.contains("strip") || el.classList.contains("overlay") || el.classList.contains("page") || el.classList.contains("settings") || el.classList.contains("nav")))) { this._sw = null; return; } this._sw = { x: e.clientX, y: e.clientY, t: Date.now() }; };
+    // swipe between rooms (touch only, outside the card strip and never while dragging a slider)
+    this._swipeDown = e => { if (e.pointerType !== "touch" || e.composedPath().some(el => el.classList && (el.type === "range" || el.classList.contains("nr-master") || el.classList.contains("strip") || el.classList.contains("overlay") || el.classList.contains("page") || el.classList.contains("settings") || el.classList.contains("nav")))) { this._sw = null; return; } this._sw = { x: e.clientX, y: e.clientY, t: Date.now() }; };
     this._swipeUp = e => { if (!this._sw) return; const dx = e.clientX - this._sw.x, dy = e.clientY - this._sw.y, dt = Date.now() - this._sw.t; this._sw = null; if (dt < 600 && Math.abs(dx) > 70 && Math.abs(dy) < 50) this.swipe(dx < 0 ? 1 : -1); };
     this.addEventListener("pointerdown", this._swipeDown); this.addEventListener("pointerup", this._swipeUp);
     // floor dropdown: a tap anywhere else closes it
