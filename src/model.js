@@ -38,7 +38,7 @@ function wasteDate(s) {
 const isOpState = e => e.reg.translation_key === "operation_state" || /_operation_state$/.test(e.id);
 
 function classify(list, config = {}, hass = {}) {
-  const r = { lights: [], switches: [], strips: [], media: [], covers: [], climate: [], fans: [], locks: [], vacuums: [], humidifiers: [], scenes: [], cameras: [], appliances: [], power: [], opstate: [], doors: [], windows: [], motion: [], temp: [], hum: [], battery: [], air: [], other: [], values: [], all: list };
+  const r = { lights: [], switches: [], strips: [], media: [], covers: [], climate: [], fans: [], locks: [], vacuums: [], humidifiers: [], scenes: [], cameras: [], appliances: [], power: [], opstate: [], doors: [], windows: [], motion: [], temp: [], hum: [], battery: [], air: [], other: [], allLights: [], values: [], all: list };
   for (const e of list) {
     const d = domain(e.id), dc = e.state?.attributes?.device_class, cat = e.reg.entity_category;
     if (e.added && d === "sensor") r.values.push(e);                      // a plain sensor added by hand gets a value card (and still counts below)
@@ -136,6 +136,19 @@ function linkMedia(hass, media, config, pinned) {
   return out;
 }
 
+/* Lichtgruppen: Liegt eine Gruppe mit ihren Mitgliedern im selben Raum, steht nur die Gruppe da (die Einzellampen folgen in ihrem Dialog),
+   sonst zählt jede Lampe doppelt. Eine Gruppe über den ganzen Raum, die selbst Gruppen enthält oder „Alle …“ heißt, fällt dagegen weg:
+   dafür gibt es den Hauptregler. Ausgeblendete Gruppen und von Hand hinzugefügte Lampen bleiben unberührt. */
+function foldLights(lights, config) {
+  const inRoom = new Map(lights.map(e => [e.id, e])), hidden = id => !!config.cards?.[id]?.hidden;
+  const direct = e => { const m = e.state?.attributes?.entity_id; return Array.isArray(m) ? m.filter(id => id !== e.id && inRoom.has(id)) : []; };
+  const deep = (e, seen = new Set([e.id])) => { for (const id of direct(e)) if (!seen.has(id)) { seen.add(id); deep(inRoom.get(id), seen); } return seen; };
+  const groups = lights.filter(e => direct(e).length && !hidden(e.id));
+  const whole = groups.filter(e => !e.added && deep(e).size === lights.length && (direct(e).some(id => direct(inRoom.get(id)).length) || /(^|[^a-zäöü])all(e|es)?([^a-zäöü]|$)/i.test(e.state.attributes.friendly_name || "")));
+  const kept = groups.filter(e => !whole.includes(e)), folded = new Set(kept.flatMap(direct).filter(id => !inRoom.get(id).added));
+  return lights.filter(e => !whole.includes(e) && !folded.has(e.id)).map(e => kept.includes(e) ? { ...e, members: direct(e) } : e);
+}
+
 /** Rooms in navigation order. */
 export function buildRooms(hass, config) {
   const byArea = entitiesByArea(hass);
@@ -148,6 +161,7 @@ export function buildRooms(hass, config) {
     const extra = (config.pages?.[a.area_id]?.add || []).filter(id => hass.states[id] && !own.some(e => e.id === id)).map(id => ({ id, reg: hass.entities?.[id] || {}, state: hass.states[id], added: true }));
     const ents = classify([...own, ...extra], config, hass);
     ents.media = linkMedia(hass, ents.media, config, new Set(config.pages?.[a.area_id]?.add || []));
+    ents.allLights = ents.lights; ents.lights = foldLights(ents.lights, config);
     const s = slug(a.name), pg = config.pages?.[a.area_id] || {};
     return {
       id: a.area_id, name: pg.title || a.name, slug: s, floor: a.floor_id || null,
@@ -171,8 +185,8 @@ export function buildRooms(hass, config) {
     }).filter(Boolean);
   } else {
     const ex = new Set(config.excludeAreas || []);
-    // a room is listed when it has something to show by default (a reachable light, plug or motion sensor) or something the user put there
-    const own = r => { const e = r.ents, ok = x => !isDown(x); return e.lights.some(ok) || e.switches.some(ok) || e.motion.some(ok) || e.strips.some(st => st.switches.some(ok)) || e.appliances.some(a => a.power && !a.op && !isDown(a.power)); };
+    // a room is listed when it has something to show by default (a reachable light, plug, motion sensor, cover or thermostat) or something the user put there
+    const own = r => { const e = r.ents, ok = x => !isDown(x); return e.lights.some(ok) || e.covers.some(ok) || e.climate.some(ok) || e.switches.some(ok) || e.motion.some(ok) || e.strips.some(st => st.switches.some(ok)) || e.appliances.some(a => a.power && !a.op && !isDown(a.power)); };
     const made = r => r.ents.all.some(e => e.added) || (config.pages?.[r.id]?.add || []).length > 0 || (config.pages?.[r.id]?.keep || []).length > 0 || [...(config.groups || []), ...(config.graphs || []), ...(config.templates || [])].some(g => g.room === r.id || g.room === r.slug);
     rooms = rooms.filter(r => !ex.has(r.id) && !ex.has(r.slug) && (own(r) || made(r)))
       .sort((a, b) => a.name.localeCompare(b.name, locale()));
@@ -191,7 +205,7 @@ const pick = (hass, id, fallbackDomain) => {
 export function buildHome(hass, config, rooms, notifications = []) {
   const h = config.home || {};
   const all = rooms.flatMap(r => r.ents.all.map(e => ({ ...e, room: r })));
-  const lights = all.filter(e => domain(e.id) === "light" && !e.reg.entity_category);
+  const lights = rooms.flatMap(r => r.ents.lights.map(e => ({ ...e, room: r })));
   const doors = rooms.flatMap(r => r.ents.doors.map(e => ({ ...e, room: r })));
   const windows = rooms.flatMap(r => r.ents.windows.map(e => ({ ...e, room: r })));
   const persons = Object.values(hass.states).filter(s => domain(s.entity_id) === "person");

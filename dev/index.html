@@ -49,7 +49,8 @@
   el.route = route();
   // the panel navigates with history.pushState("/hacasa/<room>"); map that back to a hash for the dev server
   const origPush = history.pushState.bind(history);
-  history.pushState = (s, t, url) => { location.hash = String(url).replace(/^\/hacasa/, "") || "/"; };
+  history.pushState = (s, t, url) => { if (url == null) return origPush(s, t);   // extra entry for a dialog, same address (src/sheet.js)
+    location.hash = String(url).replace(/^\/hacasa/, "") || "/"; };
   addEventListener("hashchange", () => { el.route = route(); });
   // screenshot helpers: ?shot hides the first-run hint, ?popup=light:light.floor_lamp (or ?popup=weather) opens a popup
   const q = new URLSearchParams(location.search);

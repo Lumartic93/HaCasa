@@ -19,7 +19,7 @@ export const isBuiltin = key => !key.includes(".") && !key.startsWith("device:")
 /** template fields a template can ask for when it is placed */
 export const TPL_ASK = [["state", "Tekst"], ["label", "Label"], ["visible", "Zichtbaar (voorwaarde)"]];
 /** what a group can contain: lights, switches, fans and the switch of an appliance, across all rooms */
-export const groupCandidates = (p, kind = "plug") => p.rooms.flatMap(r => (kind === "light" ? r.ents.lights : [...r.ents.switches, ...r.ents.fans, ...r.ents.appliances.filter(a => a.switch).map(a => a.switch)]).map(e => ({ id: e.id, name: `${r.name} · ${e.state?.attributes?.friendly_name || e.id}` })));
+export const groupCandidates = (p, kind = "plug") => p.rooms.flatMap(r => (kind === "light" ? r.ents.allLights : [...r.ents.switches, ...r.ents.fans, ...r.ents.appliances.filter(a => a.switch).map(a => a.switch)]).map(e => ({ id: e.id, name: `${r.name} · ${e.state?.attributes?.friendly_name || e.id}` })));
 export const graphCandidates = p => Object.values(p.hass.states).filter(s => domain(s.entity_id) === "sensor" && num(s.state) != null).map(s => s.entity_id).sort();
 export const hoursLabel = n => n % 24 ? t("{n} uur", { n }) : n === 24 ? t("24 uur") : t("{n} dagen", { n: n / 24 });
 

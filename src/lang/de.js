@@ -89,6 +89,9 @@ export default {
   "Navigatie": "Navigation", "Gekoppelde speler": "Verknüpfter Player", "titel en hoes van deze speler, bijv. de Chromecast van dezelfde tv": "Titel und Cover dieses Players, z. B. der Chromecast am selben Fernseher", "App": "App", "Info van": "Infos von", "gekoppelde speler": "verknüpfter Player", "Menu op telefoon": "Menü auf dem Handy", "verdieping uitklappen met tikken": "Etage per Tippen ausklappen", "alle verdiepingen uitgeklapt": "alle Etagen ausgeklappt", "hoe de kamers in het menu op telefoon en tablet staan": "wie die Räume im Menü auf Handy und Tablet angezeigt werden", "per kamer": "pro Raum", "per verdieping, kamers in een uitklapmenu": "pro Etage, Räume in einem Aufklappmenü", "Overig": "Sonstiges", "verdiepingen komen uit Home Assistant (Instellingen › Ruimtes)": "Etagen kommen aus Home Assistant (Einstellungen › Bereiche)", "nog geen verdiepingen in Home Assistant: maak ze aan bij Instellingen › Ruimtes": "noch keine Etagen in Home Assistant: Lege sie unter Einstellungen › Bereiche an",
   // added for the first release
   "Terug": "Zurück",
+  "houd vast voor details": "halten für Details", "Openen": "Öffnen",
+  "{n} sensor": "{n} Sensor", "in {n} ruimte": "in {n} Raum", "in {n} ruimtes": "in {n} Räumen", "{n} update": "{n} Update",
+  "{n} batterij laag": "{n} Batterie schwach", "{n} batterijen laag": "{n} Batterien schwach", "{n} melding": "{n} Meldung",
   "Geen": "Keine",
   "Laatst": "Zuletzt",
   "Zon": "Solar",

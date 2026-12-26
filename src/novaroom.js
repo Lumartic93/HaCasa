@@ -76,6 +76,12 @@ function chips(p, r) {
 function master(p, r) {
   const ls = lightsOf(p, r); if (!ls.length) return nothing;
   const lvl = roomLevel(p, r), on = lvl > 0;
+  if (!ls.some(dimmable)) {                                                // nichts dimmbar: ein Schalter statt des Reglers; bei nur einer Lampe ist die Kachel schon der Schalter
+    if (ls.length < 2) return nothing;
+    const n = ls.filter(isOn).length;
+    return html`<div class="nr-master sw"><button class=${classMap({ pw: true, on })} title=${on ? "Alle aus" : "Alle an"} @click=${() => togglePower(p, r)}>${ni(on ? "power_on" : "power_off")}</button>
+      <b>Alle Lampen</b><span class="pc" .textContent=${n ? `${n} von ${ls.length} an` : "Aus"}></span></div>`;
+  }
   return html`<div class="nr-master">
     <button class=${classMap({ pw: true, on })} title=${on ? "Alle aus" : "Alle an"} @click=${() => togglePower(p, r)}>${ni(on ? "power_on" : "power_off")}</button>
     <span class="lo">${ni("sun")}</span>
@@ -126,9 +132,8 @@ export function renderNovaRoom(p, r, all, normal) {
     </div>
     ${photo ? nothing : html`<div class="nr-lamp"><i></i></div>`}
     <div class="nr-title"><h1>${r.name}</h1>${chips(p, r)}</div>
-    ${master(p, r)}
-    ${tabs.length > 1 ? html`<div class="nr-tabs">${tabs.map(tb => html`<button class=${classMap({ a: tb === cur })} @click=${() => pick(tb.key)}>${ni(tb.icon)}${tb.label}</button>`)}</div>` : nothing}
-    ${cur?.key === "licht" ? moods(p, r) : nothing}
+    ${tabs.length > 1 ? html`<div class="nr-tabs">${tabs.map(tb => html`<button class=${classMap({ a: tb === cur })} @click=${ev => { ev.currentTarget.scrollIntoView({ inline: "center", block: "nearest", behavior: "smooth" }); pick(tb.key); }}>${ni(tb.icon)}${tb.label}</button>`)}</div>` : nothing}
+    ${cur?.key === "licht" ? html`${master(p, r)}${moods(p, r)}` : nothing}
     ${cur?.key === "licht" ? lightGrid(p, r, cur.cards) : cur ? html`${cur.cards.length ? html`<div class="strip nh-strip nr-strip">${cur.cards.map(c => c.tpl)}</div>` : nothing}${cur.key === "klima" && temps.length ? html`<div class="nr-lights nr-temps">${temps.map(e => { const hum = e.reg?.device_id ? r.ents.hum.find(x => x.reg?.device_id === e.reg.device_id) : null; return tempTile(p, e, r, hum ? num(p.hass.states[hum.id]?.state) : null); })}</div>` : nothing}` : html`<div class="nr-empty">${t("Geen apparaten in deze ruimte.")}</div>`}
     <div class="nh-end"></div>
   </div>`;
@@ -147,7 +152,7 @@ export const novaRoomStyles = css`
     .nr-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
     .nr-chips span{display:inline-flex;align-items:center;gap:5px;height:30px;padding:0 11px;border-radius:15px;background:rgba(19,17,16,.6);border:1px solid rgba(255,255,255,.08);font-size:12.5px;color:#fff;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
     .nr-chips .ni{width:14px;height:14px;color:var(--tan2)}
-    .nr-master{flex:none;margin-top:24px;height:62px;border-radius:31px;background:var(--nc);border:1px solid var(--nl);display:flex;align-items:center;gap:10px;padding:0 16px 0 7px}
+    .nr-master{flex:none;margin-top:14px;height:62px;border-radius:31px;background:var(--nc);border:1px solid var(--nl);display:flex;align-items:center;gap:10px;padding:0 16px 0 7px}
     .nr-master .pw{width:48px;height:48px;border-radius:50%;background:var(--nc2)!important;color:var(--t2);display:grid;place-items:center;flex:none}
     .nr-master .pw.on{background:#f3ede6!important;color:#1b1612;box-shadow:0 0 18px rgba(243,237,230,.25)}
     .nr-master .pw .ni{width:20px;height:20px}
@@ -155,8 +160,9 @@ export const novaRoomStyles = css`
     .nr-master input[type=range]{flex:1;min-width:0;margin:0;height:4px;grid-column:auto;background:linear-gradient(90deg,var(--tan),var(--tan2)) 0/var(--v,0%) 100% no-repeat,rgba(255,255,255,.12)!important}
     .nr-master input[type=range]::-webkit-slider-thumb{width:22px;height:22px;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.4)}
     .nr-master input[type=range]::-moz-range-thumb{width:22px;height:22px;background:#fff}
+    .nr-master.sw b{flex:1;font-size:14.5px;font-weight:600}
     .nr-master .pc{font-size:13px;font-weight:600;color:var(--t2);min-width:40px;text-align:right}
-    .nr-tabs{flex:none;display:flex;gap:6px;margin:16px calc(-1 * var(--pad)) 0;padding:0 var(--pad);overflow-x:auto;scrollbar-width:none}
+    .nr-tabs{flex:none;display:flex;gap:6px;margin:22px calc(-1 * var(--pad)) 0;padding:0 var(--pad);overflow-x:auto;scrollbar-width:none}
     .nr-tabs::-webkit-scrollbar{display:none}
     .nr-tabs button{flex:none;height:38px;border-radius:19px!important;padding:0 14px 0 11px!important;display:flex;align-items:center;gap:6px;font-size:13px;background:var(--nc)!important;border:1px solid var(--nl)!important;color:var(--t2)}
     .nr-tabs button .ni{width:15px;height:15px;color:var(--tan2)}
@@ -182,7 +188,10 @@ export const novaRoomStyles = css`
     .rsheet .rg a{gap:10px;padding:0 10px 0 7px;min-width:0}
     .rsheet .rg a .ri{width:32px;height:32px;border-radius:50%;background:rgba(196,172,136,.14);color:#c4ac88;display:grid;place-items:center;flex:none}
     .rsheet .rg a .ri .ni,.rsheet .rg a .ri ha-icon{width:17px;height:17px;--mdc-icon-size:17px}
-    .rsheet .rg a .rn{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .rsheet .rg a{position:relative;min-height:50px}
+    .rsheet .rg a .rn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.25}
+    .rsheet .rg a .rn small{display:block;font-size:11.5px;font-weight:500;color:var(--t2)}
+    .rsheet .rg a .lt{position:absolute;left:32px;top:9px;width:7px;height:7px;border-radius:50%;background:var(--warn);box-shadow:0 0 6px var(--warn)}
     :host([nv]) .rsheet h3{text-transform:none;letter-spacing:0;font-size:13px;font-weight:600;color:#c4ac88}
     :host([nv]) .rsheet .rg a.active{background:#29241f;box-shadow:0 0 0 1px rgba(196,172,136,.4) inset}
     :host([nv]) .rsheet .rg a.active .ri{background:#c4ac88;color:#1b1612}
