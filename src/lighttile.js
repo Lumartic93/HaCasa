@@ -34,7 +34,7 @@ export function lightTile(p, e) {
   return html`<div class=${classMap({ nl: true, on, un })} style=${`--g:${glow};--b:${pct}`}
       ${pressDir(p, toggleOrPopup(p, e.id, () => p.call("light", "toggle", { entity_id: e.id }), () => p.openPopup({ type: "light", e })))}>
     <span class="li">${custom ? icoFor(p, e.id, "mdi:lightbulb-outline", "lamp") : ni(lightIcon(s))}</span>
-    <b>${nm}</b><span class="st">${st}</span>
+    <b>${nm}</b><span class="st" .textContent=${st}></span>
     ${dim && !un ? html`<span class="bb" @pointerdown=${drag}><i></i></span>` : nothing}
   </div>`;
 }

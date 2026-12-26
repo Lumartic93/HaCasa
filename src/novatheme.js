@@ -76,11 +76,14 @@ export const novaTheme = css`
     :host([nv]) .page,:host([nv]) .settings{padding-top:calc(26px + var(--safe-area-inset-top, env(safe-area-inset-top, 0px)))}
     :host([nv]) .phead h1{font-size:34px;letter-spacing:-1px;margin-top:4px}
     :host([nv]) .sec{margin-top:26px}
-    /* Touch-Ziele: Regler und Textlinks bekommen eine mindestens 44 px hohe Trefferfläche, ohne dass sich die Optik ändert */
-    :host([nv]) input[type=range]{height:4px;box-sizing:content-box;padding:19px 0;background-clip:content-box!important;-webkit-tap-highlight-color:transparent;touch-action:pan-y}
+    /* Touch-Ziele: unsichtbarer Innenabstand vergrößert die Trefferfläche der Regler, der negative Außenabstand hält das Layout; sichtbar bleibt nur die Spur (content-box).
+       Die senkrechten Radien enthalten den Innenabstand, damit die Spur runde Enden behält. */
+    :host([nv]) input[type=range]{box-sizing:content-box;padding:12px 0;margin:-6px 0 -12px;border-radius:4px/16px;background-clip:content-box!important;-webkit-tap-highlight-color:transparent;touch-action:pan-y}
+    :host([nv]) .popup li .slider input[type=range]{margin:-12px 0}
+    :host([nv]) input[type=range].ls{margin:-2px 0 -10px;vertical-align:top}
+    :host([nv]) .nr-master input[type=range]{padding:20px 0;margin:-20px 0;border-radius:2px/22px}
     :host([nv]) .nh-h a{padding:14px 6px;margin:-14px -6px -14px auto}
     :host([nv]) .nh-seg button{height:34px}
-    :host([nv]) .btabs a span{max-width:12ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
     :host([nv]) .settings .phead h1{font-size:30px;letter-spacing:-.8px}
     :host([nv]) .title{padding-top:calc(30px + var(--safe-area-inset-top, env(safe-area-inset-top, 0px)))}
     :host([nv]) .title h1{font-size:clamp(34px,9.5vw,46px);letter-spacing:-1.2px;text-shadow:none}

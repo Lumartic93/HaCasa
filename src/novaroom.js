@@ -83,7 +83,7 @@ function master(p, r) {
       @input=${ev => { ev.target.style.setProperty("--v", ev.target.value + "%"); ev.target.parentElement.querySelector(".pc").textContent = ev.target.value + " %"; }}
       @change=${ev => setLevel(p, r, +ev.target.value)}>
     <span class="hi">${ni("sun")}</span>
-    <span class="pc">${lvl} %</span>
+    <span class="pc" .textContent=${`${lvl} %`}></span>
   </div>`;
 }
 
