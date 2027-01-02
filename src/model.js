@@ -63,6 +63,9 @@ export const isOpen = e => isOn(e.state) || (domain(e.id) === "cover" && ["openi
 /* ---------- Verbraucher: nur Geräte, keine Zähler, Phasen, Erzeugung oder Speicher ---------- */
 const NOT_CONSUMER = /tibber|pulse|z(ä|ae|a)hler|smart_?meter|stromz|netz_?(bezug|leistung|einspeis)|einspeis|export|grid|solar|\bpv|_pv|pv_|photovolt|production|erzeug|inverter|wechselrichter|deye|batter|akku|solakon|speicher|phase|_[abc]_(wirk)?(leistung|power)|minim|maxim|durchschnitt|average|gesamt|total|heizleistung|w(ä|ae)rmeleistung|thermal|nennleistung|sollleistung/i;
 /** die größten Verbraucher jetzt, je Gerät ein Eintrag: { s, w, a, room, name } */
+/* Erzeuger und Speicher (Solakon ONE, Balkonkraftwerk, Wechselrichter …): nie Verbraucher, auch wenn sie einen Schalter haben */
+const SOURCE = /solakon|wechselrichter|photovolt|balkonkraftwerk|(^|[^a-zäöü])pv([^a-zäöü]|$)|(pv|solar)_?(leistung|power)/i;
+const isSource = (hass, e) => SOURCE.test(`${e.id} ${e.state?.attributes?.friendly_name || ""} ${e.reg?.device_id ? deviceName(hass, e.reg.device_id) : ""}`);
 export function consumers(p) {
   const hass = p.hass, cfg = p.config.home?.energy || {}, skip = new Set([cfg.power, cfg.solar, cfg.batteryPower].filter(Boolean)), best = new Map();
   const appl = new Map(p.rooms.flatMap(room => room.ents.appliances.filter(a => a.power).map(a => [a.power.id, { a, room }])));
@@ -72,6 +75,7 @@ export function consumers(p) {
     if (domain(id) !== "sensor" || (u !== "W" && u !== "kW") || skip.has(id) || hass.entities?.[id]?.hidden) continue;
     const w = num(s.state) * (u === "kW" ? 1000 : 1); if (!(w > 1)) continue;
     const reg = hass.entities?.[id] || {}, m = appl.get(id);
+    if (isSource(hass, { id, state: s, reg })) continue;
     if (!m?.a.switch && NOT_CONSUMER.test(`${id} ${s.attributes.friendly_name || ""} ${reg.device_id ? deviceName(hass, reg.device_id) : ""}`)) continue;
     const key = reg.device_id || id, x = { s, w, a: m?.a || null, room: m?.room || p.rooms.find(r => r.ents.all.some(e => e.id === id)) || null,
       name: (m && p.config.cards?.[m.a.id]?.name) || p.config.cards?.[id]?.name || (reg.device_id ? deviceName(hass, reg.device_id) : fullName(hass, id)) }, old = best.get(key);
@@ -145,7 +149,8 @@ function classify(list, config = {}, hass = {}) {
   // appliance = a device with a power sensor and (a switch or an appliance-like name)
   // pro Gerät zuerst die echte Stromaufnahme, Heiz-/Wärmeleistung (Wolf CHA …) zuletzt
   const pwRank = e => /leistungsaufnahme|stromaufnahme|power_consumption/.test(e.id) ? 0 : /heiz|waerme|wärme|thermal|heat|sekundaer|sekundär/.test(e.id) ? 2 : 1;
-  for (const pw of [...r.power].sort((a, b) => pwRank(a) - pwRank(b))) {
+  // Erzeuger sind keine Geräte mit Verbrauch: ihre Schalter bleiben normale Schalter
+  for (const pw of r.power.filter(e => !isSource(hass, e)).sort((a, b) => pwRank(a) - pwRank(b))) {
     const dev = pw.reg.device_id; if (!dev) continue;
     const sw = r.switches.find(s => s.reg.device_id === dev);
     const dname = (pw.state?.attributes?.friendly_name || "") + " " + (sw?.state?.attributes?.friendly_name || "");
