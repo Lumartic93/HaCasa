@@ -125,7 +125,9 @@ export function customActions(p, id, target) {
 export const ovr = (p, id, field) => { const v = p.templates?.["card:" + id]?.[field]; return v == null || v === "" ? null : String(v); };
 export const hasActs = (p, id) => (cardCfg(p, id).actions || []).some(a => a && a.label && a.service);
 
-export const label = (p, e) => cardCfg(p, e.id).name || name(p.hass, e);
+/** Name ohne den Raum davor („Kinderzimmer - Rollladen links“ → „Rollladen links“): auf der Raumseite steht er schon in der Überschrift */
+export const shortName = (n, room) => room ? n.replace(new RegExp("^" + room.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\s*[-–:·]\\s*", "i"), "") || n : n;
+export const label = (p, e) => cardCfg(p, e.id).name || shortName(name(p.hass, e), p.room);
 export const isHidden = (p, id) => !!cardCfg(p, id).hidden;
 export const icoFor = (p, id, mdi, svg) => uico(cardCfg(p, id).icon, mdi, svg);
 /** tap/hold wiring honouring the per-card "tap" override: toggle (default) or popup */
@@ -292,6 +294,7 @@ export function mediaCard(p, e) {
 }
 
 export function coverCard(p, e, room = null) {
+  const where = room && label(p, e).toLowerCase() !== room.name.toLowerCase() ? room.name : null;   // Seite Beschattung: der Raum steht in der Unterzeile
   const s = e.state, un = unavailable(s), pos = num(s?.attributes?.current_position);
   const on = s?.state === "open" || s?.state === "opening";
   const st = { open: t("Open"), closed: t("Dicht"), opening: t("Gaat open"), closing: t("Gaat dicht") }[s?.state] || s?.state;
@@ -302,8 +305,8 @@ export function coverCard(p, e, room = null) {
     ${un ? ua() : nothing}
     <div class="i">${icoFor(p, e.id, "mdi:window-shutter", "window")}</div>
     <div class="c">${un ? t("Onbereikbaar") : hasPos ? `${pos}%` : st}</div>
-    <div class="n">${room && !label(p, e).toLowerCase().includes(room.name.toLowerCase()) ? `${room.name} - ${label(p, e)}` : label(p, e)}</div>
-    <div class="s">${un ? t("Onbereikbaar") : hasPos ? html`${st}${dot()}${sinceText(s?.last_changed)}` : Cap(sinceText(s?.last_changed))}</div>
+    <div class="n">${shortName(label(p, e), room)}</div>
+    <div class="s">${un ? t("Onbereikbaar") : where ? where : hasPos ? html`${st}<span class="since">${dot()}${sinceText(s?.last_changed)}</span>` : Cap(sinceText(s?.last_changed))}</div>
     ${hasPos ? html`<div class="vslider" style="--v:${pos}%" @pointerdown=${ev => vsliderDrag(ev, v => p.call("cover", "set_cover_position", { entity_id: e.id, position: v }))}><i></i></div>` : html`<div class="ctl">
       <button @click=${act("open_cover")} title=${t("Open")}><img src=${icon("increase")} alt=""></button>
       <button class="down" @click=${act("close_cover")} title=${t("Dicht")}><img src=${icon("increase")} alt=""></button>
@@ -475,7 +478,7 @@ function plugCard(p, a, st, title, cfg, acts) {
 export function applianceCard(p, a) {
   const cfg = cardCfg(p, a.id), thr = cfg.threshold ?? 5;
   const st = applianceState(p.hass, a, thr);
-  const title = cfg.name || deviceName(p.hass, a.device);
+  const title = cfg.name || shortName(deviceName(p.hass, a.device), p.room);
   const opS = a.op ? p.hass.states[a.op.id] : null, prog = a.program ? p.hass.states[a.program.id] : null;
   const line = a.op ? applianceEnd(st) || (opS ? sinceText(opS.last_changed) : "") : a.switch ? html`${isOn(a.switch.state) ? t("Stekker aan") : t("Stekker uit")}${dot()}${sinceText(a.switch.state?.last_changed)}` : "";
   const progName = prog && !unavailable(prog) ? String(p.hass.formatEntityState?.(prog) ?? prog.state).split(".").pop().split("_program_").pop().replace(/_/g, " ").replace(/([a-z])([A-Z0-9])/g, "$1 $2") : "";   // Home Connect enums: Dishcare.Dishwasher.Program.Auto2 or dishcare_dishwasher_program_auto_2 -> Auto 2
@@ -537,11 +540,11 @@ export function roomCameraCard(p, e) {
 /** echte Steckdosenleiste (Ausgänge 1, 2, 3 …) oder ein Gerät mit mehreren Einstellungen (Wolf: Partymodus, EVU-Sperre …)? */
 export const isSocketStrip = st => st.switches.every(e => e.state?.attributes?.device_class === "outlet" || /(outlet|socket|steckdose|stekker|relay|relais|kanal|channel|port|_l)_?\d+$/i.test(e.id));
 /** Name eines Schalters der Leiste ohne den Gerätenamen davor */
-export const stripLabel = (p, st, e) => { const n = label(p, e), d = deviceName(p.hass, st.device); return n.toLowerCase().startsWith(d.toLowerCase()) ? n.slice(d.length).replace(/^[\s·:–-]+/, "") || n : n; };
+export const stripLabel = (p, st, e) => { const n = cardCfg(p, e.id).name || name(p.hass, e), d = deviceName(p.hass, st.device); return n.toLowerCase().startsWith(d.toLowerCase()) ? n.slice(d.length).replace(/^[\s·:–-]+/, "") || n : n; };
 /** power strip: one card, one button per socket (tap toggles, hold = details) */
 export function stripCard(p, st) {
   const on = st.switches.filter(e => isOn(e.state)).length, un = st.switches.every(e => unavailable(e.state));
-  const title = cardCfg(p, st.id).name || deviceName(p.hass, st.device);
+  const title = cardCfg(p, st.id).name || shortName(deviceName(p.hass, st.device), p.room);
   return html`<div class=${classMap({ card: true, pstrip: isSocketStrip(st), on: on > 0, unavailable: un })} ${pressDir(p, { tap: () => p.openPopup({ type: "strip", st }), hold: () => p.openPopup({ type: "strip", st }) })}>
     ${un ? ua() : nothing}
     ${isSocketStrip(st) ? nothing : html`<div class="i">${uico(cardCfg(p, st.id).icon, "mdi:tune-variant")}</div>`}

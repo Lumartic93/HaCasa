@@ -486,7 +486,7 @@ export const styles = css`
   .popup .form input[type=checkbox]{width:auto;justify-self:start;accent-color:#fff}
   .popup .sub{font-size:14px;opacity:.75;margin-bottom:18px}
   .popup ul{list-style:none;display:flex;flex-direction:column;gap:4px;margin-top:18px}
-  .popup li{border-radius:var(--r-sm);display:grid;grid-template-columns:30px 1fr max-content;gap:16px;align-items:center;padding:14px 16px;background:rgba(255,255,255,.08);border:1px solid var(--line);font-size:15px;font-weight:600}
+  .popup li{border-radius:var(--r-sm);display:grid;grid-template-columns:30px minmax(0,1fr) max-content;gap:16px;align-items:center;padding:14px 16px;background:rgba(255,255,255,.08);border:1px solid var(--line);font-size:15px;font-weight:600}
   .popup li.on{background:rgba(255,255,255,.3);border-color:var(--line-on)}
   .popup li.tap{cursor:pointer;user-select:none;-webkit-user-select:none}
   .popup li.dim{grid-template-rows:auto auto;row-gap:8px}
@@ -704,6 +704,9 @@ export const styles = css`
     .nav.open .links a.home img.ico{width:18px;height:18px}
     .btabs a.active{flex:3;padding:0 10px;background:rgba(255,255,255,.26);color:#fff;font-weight:700}
     .btabs a.active span{display:inline}
+    @media (max-width:350px){ .btabs a.active span{display:none} .btabs a.active{flex:1.4;padding:0} }
+    .popup li>div{min-width:0;overflow-wrap:anywhere;hyphens:auto}
+    .popup li{gap:12px;padding:13px 14px}
     .btabs a img.ico{width:20px;height:20px;flex:none;opacity:.9}
     .btabs a ha-icon{--mdc-icon-size:21px;width:21px;height:21px;opacity:.9;flex:none}
     .btabs a.active ha-icon{opacity:1}
@@ -773,16 +776,23 @@ export const styles = css`
     .etools button{height:34px;padding:0 14px 0 10px;font-size:10px}
     .popup .hgrid{grid-template-columns:1fr 1fr}
     .sfade{display:none}
-    .card{--cp:14px;width:auto;height:var(--card-h);padding:var(--cp);grid-template-rows:max-content 1fr max-content max-content 1fr 24px}
+    /* Höhe wächst mit dem Text, und zwischen Symbol und Text bleibt immer eine Lücke: zweizeilige Namen ragen nie ins Symbol */
+    .card{--cp:14px;--gap:minmax(8px,1fr);width:auto;height:auto;min-height:var(--card-h);padding:var(--cp);grid-template-rows:max-content var(--gap) max-content max-content minmax(0,1fr) 24px}
+    .card.plug{grid-template-rows:max-content var(--gap) max-content max-content max-content minmax(4px,1fr) max-content}
+    .card.plug.appl:not(.unavailable){grid-template-rows:max-content var(--gap) max-content max-content max-content minmax(0,1fr)}
+    .card.climate{grid-template-rows:max-content var(--gap) max-content max-content minmax(0,1fr) max-content}
+    .card.media{grid-template-rows:max-content var(--gap) max-content max-content max-content minmax(0,1fr)}
+    .strip>.card.cam,.cgrid>.card.cam{height:180px}
+    .card .since{display:none}
     .card .i{width:26px;height:26px;margin-left:-2px}
     .card .i img.ico,.card .i ha-icon.own{width:26px;height:26px}
     .card .i ha-icon{--mdc-icon-size:30px;margin:-2px}
-    .card .c{font-size:9px;letter-spacing:1.2px;height:26px;max-width:calc(100% - var(--cp) * 2 - 34px)}   /* never run over the icon on the left, long labels get an ellipsis */
+    .card .c{font-size:11px;letter-spacing:.4px;height:26px;max-width:calc(100% - var(--cp) * 2 - 34px)}   /* never run over the icon on the left, long labels get an ellipsis */
     .card.people{width:auto;min-width:0;max-width:none;justify-self:stretch}
     .card .n{font-size:14px}
     .card .s{font-size:11px;margin-top:2px}
     .card .s.big{font-size:24px;letter-spacing:-1px}
-    .card .lbl{font-size:9px;letter-spacing:1.4px;height:24px}
+    .card .lbl{font-size:10.5px;letter-spacing:.2px;height:24px}
     .card .lbl.steps{gap:3px;overflow:hidden}
     .card .lbl.steps button{height:24px;flex:1 1 0;min-width:0;padding:0 2px;font-size:9px;letter-spacing:0;text-align:center;overflow:hidden}   /* four steps fit next to the slider */
     .card .lbl.cols button{width:20px;height:20px}
@@ -798,13 +808,13 @@ export const styles = css`
     .card .ctl.modes{display:none}
     .card.wide{padding-right:52px}
     .card.climate{grid-template-areas:"i c" ". ." "s s" "n n" ". ." "l l"}
-    .card.climate .lbl{font-size:9px;letter-spacing:1.4px;text-transform:uppercase;font-weight:600;margin-top:0}
+    .card.climate .lbl{font-size:10.5px;letter-spacing:.2px;text-transform:uppercase;font-weight:600;margin-top:0}
     .card.climate .lbl .tg,.card.climate .lbl .tg+.dt,.card.climate .lbl .lng{display:none}
     .card.climate .lbl ha-icon{--mdc-icon-size:12px;margin-right:3px}
     .card .s.big{font-size:22px}
     .card .seg{padding:2px}
     .card .seg button{height:24px;padding:0 9px;font-size:9px}
-    .card.media{padding:var(--cp) var(--cp) 44px}
+    .card.media{padding:var(--cp) var(--cp) 50px}
     .card.media .prog{margin-top:6px}   /* keeps clear of the buttons below */
     .card.appart .appi{display:none !important}
     .card.appart::before{left:0;box-shadow:none;background:rgba(20,20,24,.35)}

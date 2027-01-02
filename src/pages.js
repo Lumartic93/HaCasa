@@ -5,7 +5,7 @@ import { html, nothing } from "lit";
 import { classMap } from "lit/directives/class-map.js";
 import { domain, num, isOn, unavailable, isDown, relTime } from "./util.js";
 
-import { pressDir, label, cardCfg, camStream, ico, anyIco, energyOf, lightCard, climateCard, coverCard, mediaCard, valueCard, isHidden } from "./cards.js";
+import { pressDir, label, shortName, cardCfg, camStream, ico, anyIco, energyOf, lightCard, climateCard, coverCard, mediaCard, valueCard, isHidden } from "./cards.js";
 import { spark } from "./extras3.js";
 import { name, deviceName, fullName, batteryName, battery, consumers } from "./model.js";
 import { pendingUpdates, installUpdate } from "./features.js";
@@ -203,7 +203,7 @@ function system(p) {
       <div class="sblks">
         ${sblock("Home Assistant", ha, hc.version || "")}
         ${sblock(t("Host"), hostRows, `${updates.length} ${t("updates")}`)}
-        ${sblock(t("Onbereikbaar"), offline.map(({ e, r }) => srow({ icon: "mdi:lan-disconnect", svg: "network_off", name: name(p.hass, e), sub: `${r.name} · ${t("sinds {t}", { t: relTime(e.state?.last_changed) })}`, pill: t("Offline"), dim: true, tap: more(e.id) })), `${offline.length}`)}
+        ${sblock(t("Onbereikbaar"), offline.map(({ e, r }) => srow({ icon: "mdi:lan-disconnect", svg: "network_off", name: shortName(name(p.hass, e), r), sub: `${r.name} · ${t("sinds {t}", { t: relTime(e.state?.last_changed) })}`, pill: t("Offline"), dim: true, tap: more(e.id) })), `${offline.length}`)}
       </div>` };
 }
 
@@ -220,12 +220,12 @@ function sensors(p) {
   const eta = p.battEta || {}, more = id => () => p.moreInfo(id);
   const trend = e => { const h = p.lightHist?.[e.id]; if (!h) { p.loadLightHist(e.id); return html`<div class="tr"></div>`; } const g = Array.from({ length: 8 }, (_, i) => (h.bars[(new Date().getHours() + 1 + i * 3) % 24] + h.bars[(new Date().getHours() + 2 + i * 3) % 24] + h.bars[(new Date().getHours() + 3 + i * 3) % 24]) / 3); return html`<div class="tr">${g.map(v => html`<i class=${classMap({ on: v > 0 })} style="height:${Math.max(10, v * 100)}%"></i>`)}</div>`; };
   const R = {
-    temp: (e, r, withRoom) => srow({ icon: "mdi:thermometer", svg: "thermometer", name: label(p, e), sub: withRoom ? r.name : "", val: num(e.state?.state)?.toLocaleString(locale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 }) ?? "?", unit: "°", tap: more(e.id) }),
-    hum: (e, r, withRoom) => srow({ icon: "mdi:water-outline", svg: "water", name: label(p, e), sub: withRoom ? r.name : "", val: Math.round(num(e.state?.state) ?? 0), unit: "%", tap: more(e.id) }),
-    door: (e, r, withRoom, kind) => srow({ icon: kind === "window" ? "mdi:window-closed-variant" : "mdi:door", svg: kind === "window" ? "window" : "door", name: label(p, e), sub: `${withRoom ? r.name + " · " : ""}${isOn(e.state) ? t("open sinds {t}", { t: relTime(e.state?.last_changed) }) : t("dicht sinds {t}", { t: relTime(e.state?.last_changed) })}`, tr: trend(e), pill: unavailable(e.state) ? t("Offline") : isOn(e.state) ? t("Open") : t("Dicht"), on: isOn(e.state), dim: unavailable(e.state), tap: more(e.id) }),
-    motion: (e, r, withRoom) => srow({ icon: "mdi:motion-sensor", svg: "motion", name: label(p, e), sub: `${withRoom ? r.name + " · " : ""}${isOn(e.state) ? t("beweging nu") : t("laatst {t}", { t: relTime(e.state?.last_changed) })}${p.lightHist?.[e.id] ? ` · ${p.lightHist[e.id].count}× ${t("vandaag")}` : ""}`, tr: trend(e), pill: isOn(e.state) ? t("Nu") : t("Rustig"), on: isOn(e.state), dim: unavailable(e.state), tap: more(e.id) }),
-    other: (e, r, withRoom) => srow({ icon: "mdi:checkbox-blank-circle-outline", svg: "sensor", name: label(p, e), sub: `${withRoom ? r.name + " · " : ""}${e.state?.attributes?.device_class || ""}`, pill: isOn(e.state) ? t("Aan") : t("Uit"), on: isOn(e.state), dim: unavailable(e.state), tap: more(e.id) }),
-    batt: (e, r, v, withRoom) => srow({ icon: v <= low ? "mdi:battery-20" : v <= 50 ? "mdi:battery-50" : "mdi:battery", svg: "battery", name: batteryName(p.hass, e.id), sub: `${withRoom ? r.name + " · " : ""}${weakDev.has(e.reg.device_id) ? "Batterie schwach" : etaText(eta[e.id]) || t("Batterij")}`, ...(v == null ? { pill: "Schwach", on: true } : { val: v, unit: "%" }), dim: v != null && v <= low, tap: more(e.id) }),
+    temp: (e, r, withRoom) => srow({ icon: "mdi:thermometer", svg: "thermometer", name: shortName(label(p, e), r), sub: withRoom ? r.name : "", val: num(e.state?.state)?.toLocaleString(locale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 }) ?? "?", unit: "°", tap: more(e.id) }),
+    hum: (e, r, withRoom) => srow({ icon: "mdi:water-outline", svg: "water", name: shortName(label(p, e), r), sub: withRoom ? r.name : "", val: Math.round(num(e.state?.state) ?? 0), unit: "%", tap: more(e.id) }),
+    door: (e, r, withRoom, kind) => srow({ icon: kind === "window" ? "mdi:window-closed-variant" : "mdi:door", svg: kind === "window" ? "window" : "door", name: shortName(label(p, e), r), sub: `${withRoom ? r.name + " · " : ""}${isOn(e.state) ? t("open sinds {t}", { t: relTime(e.state?.last_changed) }) : t("dicht sinds {t}", { t: relTime(e.state?.last_changed) })}`, tr: trend(e), pill: unavailable(e.state) ? t("Offline") : isOn(e.state) ? t("Open") : t("Dicht"), on: isOn(e.state), dim: unavailable(e.state), tap: more(e.id) }),
+    motion: (e, r, withRoom) => srow({ icon: "mdi:motion-sensor", svg: "motion", name: shortName(label(p, e), r), sub: `${withRoom ? r.name + " · " : ""}${isOn(e.state) ? t("beweging nu") : t("laatst {t}", { t: relTime(e.state?.last_changed) })}${p.lightHist?.[e.id] ? ` · ${p.lightHist[e.id].count}× ${t("vandaag")}` : ""}`, tr: trend(e), pill: isOn(e.state) ? t("Nu") : t("Rustig"), on: isOn(e.state), dim: unavailable(e.state), tap: more(e.id) }),
+    other: (e, r, withRoom) => srow({ icon: "mdi:checkbox-blank-circle-outline", svg: "sensor", name: shortName(label(p, e), r), sub: `${withRoom ? r.name + " · " : ""}${e.state?.attributes?.device_class || ""}`, pill: isOn(e.state) ? t("Aan") : t("Uit"), on: isOn(e.state), dim: unavailable(e.state), tap: more(e.id) }),
+    batt: (e, r, v, withRoom) => srow({ icon: v <= low ? "mdi:battery-20" : v <= 50 ? "mdi:battery-50" : "mdi:battery", svg: "battery", name: shortName(batteryName(p.hass, e.id), r), sub: `${withRoom ? r.name + " · " : ""}${weakDev.has(e.reg.device_id) ? "Batterie schwach" : etaText(eta[e.id]) || t("Batterij")}`, ...(v == null ? { pill: "Schwach", on: true } : { val: v, unit: "%" }), dim: v != null && v <= low, tap: more(e.id) }),
   };
   const roomRows = (r, withRoom = false) => [...r.ents.temp.map(e => R.temp(e, r, withRoom)), ...r.ents.hum.map(e => R.hum(e, r, withRoom)), ...r.ents.doors.map(e => R.door(e, r, withRoom, "door")), ...r.ents.windows.map(e => R.door(e, r, withRoom, "window")), ...r.ents.motion.map(e => R.motion(e, r, withRoom)), ...[...r.ents.other, ...r.ents.details].map(e => R.other(e, r, withRoom)), ...battList(r).map(e => R.batt(e, r, battery(p.hass, e).v, withRoom))];
   const block = (title, rows, meta = "") => rows.length ? html`<div class="sblk"><h3>${title}${meta ? html`<b>${meta}</b>` : nothing}</h3>${rows}</div>` : nothing;
@@ -233,7 +233,7 @@ function sensors(p) {
   const attention = [
     ...(filter === "all" || filter === "update" ? updates.map(u => srow({ icon: u.kind === t("Firmware") ? "mdi:chip" : "mdi:update", svg: "update", name: u.title, sub: `${u.busy ? t("Bezig…") : `${u.from || "?"} → ${u.to || "?"}`}${u.canInstall ? " · " + t("tik = installeren") : ""}`, pill: t("Update"), on: true, tap: () => installUpdate(p, u) })) : []),
     ...(filter === "all" || filter === "battery" ? (filter === "battery" ? batteries : lowB).map(({ e, r, v }) => R.batt(e, r, v, true)) : []),
-    ...(filter === "all" || filter === "offline" ? offline.map(({ e, r }) => srow({ icon: "mdi:lan-disconnect", svg: "network_off", name: name(p.hass, e), sub: `${r.name} · ${t("sinds {t}", { t: relTime(e.state?.last_changed) })}`, pill: t("Offline"), dim: true, tap: more(e.id) })) : []),
+    ...(filter === "all" || filter === "offline" ? offline.map(({ e, r }) => srow({ icon: "mdi:lan-disconnect", svg: "network_off", name: shortName(name(p.hass, e), r), sub: `${r.name} · ${t("sinds {t}", { t: relTime(e.state?.last_changed) })}`, pill: t("Offline"), dim: true, tap: more(e.id) })) : []),
   ];
   const kinds = [[t("Klimaat"), r => [...r.ents.temp.map(e => R.temp(e, r, true)), ...r.ents.hum.map(e => R.hum(e, r, true))]], [t("Deuren & ramen"), r => [...r.ents.doors.map(e => R.door(e, r, true, "door")), ...r.ents.windows.map(e => R.door(e, r, true, "window"))]], [t("Beweging"), r => r.ents.motion.map(e => R.motion(e, r, true))], [t("Overig"), r => [...r.ents.other, ...r.ents.details].map(e => R.other(e, r, true))], [t("Batterijen"), r => battList(r).map(e => R.batt(e, r, battery(p.hass, e).v, true))]];
   const pills = [["all", t("Alles"), "mdi:radar", "radar", null], ["battery", lowB.length === 1 ? t("batterij") : t("batterijen"), "mdi:battery", "battery", lowB.length], ["offline", t("onbereikbaar"), "mdi:lan-disconnect", "network_off", offline.length], ["update", updates.length === 1 ? t("update") : t("updates"), "mdi:update", "update", updates.length]];
@@ -350,23 +350,27 @@ export const pageStyles = `
     .page{position:static;flex:1;min-height:0;overflow:auto;padding:calc(124px + var(--safe-area-inset-top, env(safe-area-inset-top, 0px))) var(--pad) calc(60px + var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)))}
     .phead{flex-direction:column;gap:10px;margin-bottom:0}
     .phead h1{font-size:34px;letter-spacing:-1.6px}
-    .peb{font-size:11px;letter-spacing:1.4px}
+    .peb{font-size:11px;letter-spacing:1.4px;display:block}.peb .dt{display:inline-block;vertical-align:middle}
     .ptools{margin-top:0}
     .sblks{columns:1;margin-top:18px}
     .kpis{grid-template-columns:1fr 1fr;margin-top:16px}
-    .kpi{height:110px;padding:12px 14px}
+    .kpi{height:auto;min-height:116px;padding:12px 14px;grid-template-rows:max-content minmax(8px,1fr) max-content}
+    .kpi .v{grid-row:2;padding-top:8px}
     .kpi .v{font-size:22px}
     .chart{padding:14px}
-    .srow{grid-template-columns:22px 1fr 50px max-content;gap:10px;padding:9px 14px;font-size:13px}
+    .srow{grid-template-columns:22px minmax(0,1fr) max-content max-content;gap:10px;padding:9px 14px;font-size:13px}
+    .srow>.nm{white-space:normal;overflow-wrap:break-word}.srow .nm small{white-space:normal}
+    .srow .tr{width:44px}.srow>.st,.srow>.val,.srow>.tog{grid-column:-2;justify-self:end;min-width:0}
+    .srow>.st{padding:0 10px}
     .sblk h3{padding:10px 14px 6px}
     .hab{height:40px;padding:0 14px;font-size:11px;margin-top:2px}
     .sec{margin-top:20px}
     .cgrid{grid-template-columns:1fr 1fr;gap:6px}
-    .cgrid .card{height:120px}
-    .cgrid .card.media{height:136px}
-    .cgrid .card.media .n{-webkit-line-clamp:1;white-space:nowrap;text-overflow:ellipsis}
+    .cgrid .card{height:auto;min-height:120px}
+    .cgrid .card.media{min-height:136px}
     .cgrid .card .n{font-size:14px}
     .cgrid .card .s{font-size:12px}
+    .cgrid .card .s.big{font-size:22px}
     .cgrid .card.kpi .s{font-size:22px}
     .cgrid .card.cam{grid-column:1/-1;height:180px}
   }
