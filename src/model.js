@@ -21,6 +21,7 @@ const SELF_DC = ["door", "garage_door", "opening", "garage", "window", "motion",
 export function fullName(hass, id) {
   const s = hass.states[id], fn = s?.attributes?.friendly_name || hass.entities?.[id]?.name || "", dev = hass.entities?.[id]?.device_id, d = dev && hass.devices?.[dev];
   if (!fn) return d ? deviceName(hass, dev) : id;
+  if (d && domain(id) === "camera" && /channel|kanal|stream/i.test(fn)) return deviceName(hass, dev);   // „Carport High resolution channel“ → „Carport“
   if (!d || !GENERIC.test(fn.trim())) return fn;
   const dn = deviceName(hass, dev), dom = domain(id);
   if (plainName(dn).includes(plainName(fn)) || !["sensor", "binary_sensor", "update"].includes(dom) || SELF_DC.includes(s?.attributes?.device_class)) return dn;
