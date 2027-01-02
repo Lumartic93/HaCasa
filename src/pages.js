@@ -3,6 +3,7 @@
 import { t, tn, locale } from "./i18n.js";
 import { html, nothing } from "lit";
 import { classMap } from "lit/directives/class-map.js";
+import { repeat } from "lit/directives/repeat.js";
 import { domain, num, isOn, unavailable, isDown, relTime } from "./util.js";
 
 import { pressDir, label, shortName, cardCfg, camStream, ico, anyIco, energyOf, lightCard, climateCard, coverCard, mediaCard, valueCard, isHidden } from "./cards.js";
@@ -68,8 +69,27 @@ const catPage = key => p => {
   }
   // Beschattung: ein gemeinsames Raster statt einer halb leeren Zeile je Raum; der Raum steht auf der Karte, wenn der Name ihn nicht schon nennt
   if (key === "beschattung" && secs.length) return { sub: subs[key], tools, body: sec("", p.rooms.flatMap(r => r.ents.covers.filter(vis).map(e => coverCard(p, e, r)))) };
+  // Licht: Räume mit eingeschaltetem Licht stehen oben, sonst bleibt die Raumreihenfolge
+  if (key === "licht" && secs.length) return { sub: subs[key], tools, body: html`<div style="display:contents" @pointerdown=${{ handleEvent: () => holdOrder(p), capture: true }}>${repeat(litFirst(p, secs, vis), x => x.r.id, x => sec(x.r.name, x.c))}</div>` };
   return { sub: subs[key], tools, body: secs.length ? secs.map(x => sec(x.r.name, x.c)) : html`<div class="empty">Nichts gefunden</div>` };
 };
+
+/* Solange der Finger auf der Seite liegt und kurz danach bleibt die Reihenfolge stehen: sonst rutscht beim Ziehen
+   am Helligkeitsbalken oder beim zweiten Tippen eine andere Lampe unter den Finger. */
+const HOLD = 1200;
+function holdOrder(p) {
+  p._lichtHold = Infinity;
+  const up = () => { removeEventListener("pointerup", up, true); removeEventListener("pointercancel", up, true); p._lichtHold = Date.now() + HOLD; setTimeout(() => p.requestUpdate(), HOLD + 50); };
+  addEventListener("pointerup", up, true); addEventListener("pointercancel", up, true);
+}
+function litFirst(p, secs, vis) {
+  if (!(p._lichtOrder && Date.now() < (p._lichtHold || 0))) {
+    const lit = x => x.r.ents.lights.some(e => vis(e) && isOn(p.hass.states[e.id]));
+    p._lichtOrder = [...secs.filter(lit), ...secs.filter(x => !lit(x))].map(x => x.r.id);
+  }
+  const at = x => { const i = p._lichtOrder.indexOf(x.r.id); return i < 0 ? Infinity : i; };
+  return [...secs].sort((a, b) => at(a) - at(b) || 0);
+}
 
 /* Klima: Thermostate (zum Regeln) getrennt von reinen Temperatursensoren (zum Ablesen, mit Verlauf).
    Ein Temperatursensor, der zum selben Gerät wie ein Thermostat gehört, ist dessen eigene Messung und fällt weg. */
