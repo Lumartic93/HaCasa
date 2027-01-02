@@ -13,7 +13,7 @@ import { renderSettings, loadUserConfig, saveUserConfig, mergeConfig } from "./s
 import { renderPage, PAGES } from "./pages.js";
 import { subscribeNotifications, hourlyToday, idleScreen } from "./extras.js";
 import { fetchEvents, fetchHistory, nextEvent, applianceState, applianceEnd } from "./extras2.js";
-import { isHidden, pressDir, label, cardCfg, APPLIANCE_ACTIVE, applianceIcon, condHiddenBy, anyIco, wxDays } from "./cards.js";
+import { isHidden, pressDir, label, cardCfg, APPLIANCE_ACTIVE, applianceIcon, condHiddenBy, anyIco, wxDays, deg1 } from "./cards.js";
 import { wxIcon, wxDefs } from "./sky.js";
 import { renderPills, pillTemplates } from "./pills.js";
 import { iconPicker } from "./iconpicker.js";
@@ -23,7 +23,7 @@ import { swipeClose, trackLayer, onBack } from "./sheet.js";
 import { graphCard } from "./graph.js";
 import { fetchNumeric, batteryEta, modeList } from "./extras3.js";
 import { airCard, solarTodayId } from "./cards2.js";
-import { deviceName } from "./model.js";
+import { deviceName, isAppliance, openings, isOpen, battery, batteryName } from "./model.js";
 import { BASE, TAG, icon, slug, isOn, unavailable, isDown, comfort, humidityText, greeting, clock, relTime, navigate, num, sinceText } from "./util.js";
 import { ghost, tw, afterRender, setMotion } from "./motion.js";
 import { renderNovaHome, novaStyles, roomIcon } from "./novahome.js";
@@ -88,7 +88,13 @@ class HacasaNova extends LitElement {
     this.addEventListener("pointerdown", e => { if (this.navFloor != null && !this.drawer && !e.composedPath().some(el => el.classList?.contains("fl"))) this.navFloor = null; });
     this.addEventListener("pointerdown", e => { if (this.drawer && !e.composedPath().some(el => el.classList?.contains("links") || el.classList?.contains("rtab") || el.classList?.contains("rsheet"))) this.drawer = false; });
   }
-  disconnectedCallback() { super.disconnectedCallback(); removeEventListener("popstate", this._onBack); clearTimeout(this._userRetry); if (this.userConfig === undefined) this._userLoaded = false; clearInterval(this._clock); clearInterval(this._ticker); clearInterval(this._idleT); removeEventListener("keydown", this._onKey); removeEventListener("resize", this._onResize); this._mq?.removeEventListener("change", this._onResize); if (this._onHash) removeEventListener("hashchange", this._onHash); for (const ev of ["pointerdown", "pointermove", "keydown", "wheel", "touchstart"]) removeEventListener(ev, this._activity); this._unsubNotif?.(); }
+  disconnectedCallback() { super.disconnectedCallback(); removeEventListener("popstate", this._onBack); clearTimeout(this._userRetry); if (this.userConfig === undefined) this._userLoaded = false; clearInterval(this._clock); clearInterval(this._ticker); clearInterval(this._idleT); removeEventListener("keydown", this._onKey); removeEventListener("resize", this._onResize); this._mq?.removeEventListener("change", this._onResize); if (this._onHash) removeEventListener("hashchange", this._onHash); for (const ev of ["pointerdown", "pointermove", "keydown", "wheel", "touchstart"]) removeEventListener(ev, this._activity); this.dropSubs(); }
+  /** Abos beenden (Home Assistant liefert sie als Promise); beim Zurückkommen melden willUpdate und loadConfig sie neu an */
+  dropSubs() {
+    const end = u => { try { Promise.resolve(u).then(f => typeof f === "function" && f()).catch(() => {}); } catch {} };
+    end(this._unsubNotif); this._unsubNotif = null;
+    (this._tplUnsubs || []).forEach(end); this._tplUnsubs = []; this._tplKey = null;
+  }
   wake() { this.idle = false; this._lastActivity = Date.now(); }
   /** go to the previous/next room in nav order (home is before the first room) */
   swipe(dir) { const order = [null, ...this.rooms]; const i = order.findIndex(r => (r?.id || null) === (this.room?.id || null)); const n = order[i + dir]; if (n !== undefined) this.go(n); }
@@ -143,7 +149,7 @@ class HacasaNova extends LitElement {
     const overrides = Object.entries(this.config.cards || {}).filter(([, c]) => c.tplState || c.tplSub || c.tplFoot || c.tplVisible).map(([id, c]) => ({ id: "card:" + id, state: c.tplState, label: c.tplSub, foot: c.tplFoot, visible: c.tplVisible }));
     const list = [...cards.filter(x => x.room !== "none"), ...lines, ...overrides, ...templateInstances(this), ...pillTemplates(this.config)];   // room "none" = library only, rendered per instance
     const key = JSON.stringify(list.map(x => [x.id, x.state, x.label, x.foot, x.visible]));
-    if (key === this._tplKey || !this.hass?.connection?.subscribeMessage) return;
+    if (!this.isConnected || key === this._tplKey || !this.hass?.connection?.subscribeMessage) return;
     this._tplKey = key; (this._tplUnsubs || []).forEach(u => { try { u.then ? u.then(f => f(), () => {}) : u(); } catch {} }); this._tplUnsubs = [];
     this.templates = {};
     // messages from an older set of subscriptions can still arrive after this one started (unsubscribing is async): they are dropped,
@@ -183,7 +189,8 @@ class HacasaNova extends LitElement {
     setLang(this.config.language || pickLang(this.hass.language || this.hass.locale?.language));
     const still = !!this.config.noMotion || matchMedia("(prefers-reduced-motion: reduce)").matches; this.classList.toggle("still", still); setMotion(!still);
     if (changed.has("popup")) { const was = changed.get("popup"); if (was && !this.popup) ghost(this, ".overlay", "pop-out", 200); else if (was?.menu && this.popup && !this.popup.menu && this.popup.type === was.type) ghost(this, ".pmenu", "menu-out", 170, (c, el) => { const r = el.getBoundingClientRect(); c.style.cssText = `position:fixed;left:${r.left}px;top:${r.top}px;right:auto;bottom:auto;width:${r.width}px`; }); }
-    if (!this._userLoaded) { this._userLoaded = true; this.loadUser(); this._unsubNotif = subscribeNotifications(this.hass, list => { this.notifications = list; }); this.subscribeTemplates(); }
+    if (!this._userLoaded) { this._userLoaded = true; this.loadUser(); this.subscribeTemplates(); }
+    if (!this._unsubNotif && this.isConnected) this._unsubNotif = subscribeNotifications(this.hass, list => { this.notifications = list; });
     this.rooms = buildRooms(this.hass, this.config);
     this.home = buildHome(this.hass, this.config, this.rooms, this.notifications);
     watchTriggers(this);
@@ -535,7 +542,7 @@ class HacasaNova extends LitElement {
 
   /** notification-row lines for appliances that are busy, waiting, need attention or just finished ("Vaatwasser: Bezig · 11% · klaar om 19:47") */
   applianceItems(list) {
-    return list.filter(a => !isHidden(this, a.id) && !a.plain).map(a => {
+    return list.filter(a => !isHidden(this, a.id) && !a.plain && isAppliance(this.hass, a)).map(a => {
       const cfg = cardCfg(this, a.id), st = applianceState(this.hass, a, cfg.threshold ?? 5), n = cfg.name || deviceName(this.hass, a.device);
       if (!APPLIANCE_ACTIVE.includes(st.st)) return null;
       return { k: "appliances", icon: st.st === "alert" ? "mdi:alert-circle-outline" : cfg.icon || applianceIcon(n), title: n, text: [st.label, applianceEnd(st)].filter(Boolean).join(", ") };
@@ -579,10 +586,10 @@ class HacasaNova extends LitElement {
     if (matchMedia("(max-width:900px)").matches && this.config.phoneNav !== "top") return nothing;   // phone: the room sheet (renderRoomSheet) replaces the pill row
     if (this.searchOpen && !this.drawer && !matchMedia("(max-width:900px)").matches) return html`<div class="links pill srch">${searchBar(this)}</div>`;
     const more = html`<a class=${classMap({ more: true, active: !!isPage })} @click=${() => this.openPopup({ type: "more" })}>${t("Meer")}</a><span class="sep"></span><a class=${classMap({ search: true, active: !!this.searchOpen })} title=${t("Zoeken")} @click=${() => { this.searchOpen = !this.searchOpen; if (!this.searchOpen) this.search = ""; }}><img class="ico" src=${icon("search")} alt=""></a>`;
-    const groups = this.config.navMode === "floors" ? this.floorGroups : [];
+    const groups = this.config.navMode === "floors" || this.navTight() ? this.floorGroups : [];
     const homeLink = nothing;   // (the bar has its own home tab)
     if (groups.length < 2) return html`<div class="links pill">${homeLink}
-      ${this.rooms.map(r => html`<a class=${classMap({ active: room?.id === r.id })} @click=${() => this.go(r)}>${r.name}</a>`)}${more}</div>`;
+      <div class="rl" @wheel=${ev => { if (Math.abs(ev.deltaY) > Math.abs(ev.deltaX)) ev.currentTarget.scrollLeft += ev.deltaY; }}>${this.rooms.map(r => html`<a class=${classMap({ active: room?.id === r.id })} @click=${() => this.go(r)}>${r.name}</a>`)}</div>${more}</div>`;
     const all = this.drawer && this.config.navExpand;   // mobile menu: every floor open, headers are just headings
     return html`<div class=${classMap({ links: true, pill: true, floors: true, expanded: all })}>${homeLink}
       ${groups.map(g => { const here = g.rooms.includes(room);
@@ -592,11 +599,18 @@ class HacasaNova extends LitElement {
         </div>`; })}${more}</div>`;
   }
 
+  /** passen alle Räume nicht nebeneinander in die Leiste, steht dort je Etage ein Menü (am Handy regelt das die Raumauswahl) */
+  navTight() {
+    if (matchMedia("(max-width:900px)").matches) return false;
+    const fs = Math.max(12, Math.min(14, innerWidth / 100)), pad = innerWidth > 1700 ? 28 : 20;
+    return this.rooms.reduce((w, r) => w + r.name.length * fs * .56 + pad + 2, 0) + 150 > innerWidth - 560;
+  }
+
   renderTitle(temp, title, sub, items, extra = nothing, pageKey = "home", aside = nothing, hum = null) {
     const i = items.length ? this.tick % items.length : 0;
     const date = new Date().toLocaleDateString(locale(), { weekday: "long", day: "numeric", month: "long" });
     const home = pageKey === "home"; // Startseite: nur das Datum, ohne Innentemperatur und Luftfeuchtigkeit
-    const eyebrow = [date, !home && temp != null ? tw(t("{t}° binnen", { t: temp.toFixed(1) })) : "", !home && hum != null ? t("{h}% luchtvochtigheid", { h: Math.round(hum) }) : ""].filter(Boolean);
+    const eyebrow = [date, !home && temp != null ? tw(t("{t}° binnen", { t: deg1(temp) })) : "", !home && hum != null ? t("{h}% luchtvochtigheid", { h: Math.round(hum) }) : ""].filter(Boolean);
     return html`<section class=${classMap({ title: true, aside: aside !== nothing, editing: this.editing(pageKey) })} ${pressDir(this, { tap: () => {}, hold: () => canEdit(this) ? this.startEdit(pageKey) : this.openPopup({ type: "page", key: pageKey }) })}>
       <div class="tl">
         <div class="temp">${eyebrow.map((x, k) => html`${k ? html`<i class="dt"></i>` : nothing}<span>${x}</span>`)}</div>
@@ -633,7 +647,7 @@ class HacasaNova extends LitElement {
 
   renderHome(h) {
     const items = [];
-    if (h.energy.today) items.push({ k: "energy", icon: "mdi:flash-outline", title: t("Energie"), text: t("Vandaag {n} kWh verbruikt", { n: (+h.energy.today.state).toFixed(1) }) + (h.energy.returned ? ", " + t("{n} kWh teruggeleverd", { n: (+h.energy.returned.state).toFixed(1) }) : "") });
+    if (num(h.energy.today?.state) != null) items.push({ k: "energy", icon: "mdi:flash-outline", title: t("Energie"), text: t("Vandaag {n} kWh verbruikt", { n: deg1(num(h.energy.today.state)) }) + (num(h.energy.returned?.state) != null ? ", " + t("{n} kWh teruggeleverd", { n: deg1(num(h.energy.returned.state)) }) : "") });
     if (h.waste[0]) items.push({ k: "waste", icon: "mdi:trash-can-outline", title: h.waste[0].label, text: cap(wasteSentence(h.waste[0]).replace(h.waste[0].label, "").replace(/^[:\s]+/, "")) });
     const ev = nextEvent(this.events || []); if (ev) items.push({ k: "agenda", icon: "mdi:calendar-blank-outline", title: ev.summary, text: eventWhenShort(ev) });
     for (const n of this.notifications.slice(0, 2)) items.push({ k: "notifications", icon: "mdi:bell-outline", title: n.title || t("Melding"), text: (n.message || "").replace(/\s+/g, " ").slice(0, 70) });
@@ -657,13 +671,13 @@ class HacasaNova extends LitElement {
   }
 
   /** every card of a room as { key, label, tpl } (key = entity/device id or a fixed name) */
-  /** a room shows its lights, plugs (switches, power strips, plugs with a meter) and motion sensors by itself, as long as they work;
+  /** a room shows its lights, covers, thermostats, plugs (switches, power strips, plugs with a meter) and motion sensors by itself, as long as they work;
       everything else in the area comes through Add card (pages[room].add) and leaves with the bin. Groups, graphs and templates made for the room stay. */
   roomCards(r, all = false) {
     const list = this.roomAllCards(r);
     if (all) return list;
     const e = r.ents, pc = this.pageCfg(r.id), added = new Set([...(pc.add || []), ...(pc.keep || [])]), ok = x => !isDown(x);
-    const def = new Set([...e.lights.filter(ok), ...e.switches.filter(ok), ...e.motion.filter(ok)].map(x => x.id));
+    const def = new Set([...e.lights.filter(ok), ...e.covers.filter(ok), ...e.climate.filter(ok), ...e.switches.filter(ok), ...e.motion.filter(ok)].map(x => x.id));
     for (const st of e.strips) if (st.switches.some(ok)) def.add(st.id);
     for (const a of e.appliances) if (a.power && !a.op && !isDown(a.power)) def.add(a.id);
     return list.filter(x => def.has(x.key) || added.has(x.key) || (x.alias || []).some(k => added.has(k)) || x.key.startsWith("group:") || x.key.startsWith("graph:") || x.key.startsWith("tpl") || (x.key.includes(".") && e.all.some(y => y.id === x.key && y.added)));
@@ -726,10 +740,11 @@ class HacasaNova extends LitElement {
   renderRoom(r) {
     const e = r.ents;
     const items = [];
-    for (const d of [...e.doors, ...e.windows].filter(x => isOn(x.state))) items.push({ k: "doors", icon: "mdi:door-open", title: name(this.hass, d), text: t("Staat open") });
+    const op = openings(r);
+    for (const d of [...op.doors, ...op.windows].filter(isOpen)) items.push({ k: "doors", icon: "mdi:door-open", title: name(this.hass, d), text: t("Staat open") });
     for (const m of e.media.filter(x => x.state?.state === "playing")) items.push({ k: "media", icon: "mdi:play", title: name(this.hass, m), text: t("Speelt {title}", { title: m.state.attributes.media_title || m.state.attributes.app_name || "" }) });
     items.push(...this.applianceItems(e.appliances));
-    for (const b of e.battery.filter(x => +x.state?.state <= (this.config.home?.lowBattery ?? 20))) items.push({ k: "battery", icon: "mdi:battery-20", title: name(this.hass, b), text: t("Batterij {n}%", { n: b.state.state }) });
+    for (const b of e.battery) { const { v, weak } = battery(this.hass, b); if (weak || (v != null && v <= (this.config.home?.lowBattery ?? 20))) items.push({ k: "battery", icon: "mdi:battery-20", title: batteryName(this.hass, b.id), text: weak ? "Batterie schwach" : t("Batterij {n}%", { n: v }) }); }
     if (e.lights.length) items.push({ k: "lights", icon: "mdi:lightbulb-outline", title: t("Lampen"), text: r.lightsOn ? t("{n} van {m} aan", { n: r.lightsOn, m: e.lights.length }) : t("Alles uit") });
     if (r.motion) items.push({ k: "motion", icon: "mdi:motion-sensor", title: t("Beweging"), text: r.motionOn ? t("Nu") : relTime(r.motion.last_changed) });
     if (this._nv && !this.editing(r.id)) return renderNovaRoom(this, r, this.applyPage(r.id, this.roomAllCards(r)), this.applyPage(r.id, this.roomCards(r)));

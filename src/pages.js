@@ -7,7 +7,7 @@ import { domain, num, isOn, unavailable, isDown, relTime } from "./util.js";
 
 import { pressDir, label, cardCfg, camStream, ico, anyIco, energyOf, lightCard, climateCard, coverCard, mediaCard, valueCard, isHidden } from "./cards.js";
 import { spark } from "./extras3.js";
-import { name, deviceName } from "./model.js";
+import { name, deviceName, fullName, batteryName, battery, consumers } from "./model.js";
 import { pendingUpdates, installUpdate } from "./features.js";
 import { pickNet, netCard, etaText } from "./extras3.js";
 import { tempTile } from "./temptile.js";
@@ -26,7 +26,7 @@ export const PAGES = {
   medien: { label: "Medien", sub: "Fernseher und Lautsprecher nach Raum", icon: "mdi:television-play", ha: null },
 };
 
-const sec = (title, cards, meta = "") => cards.length ? html`<section class="sec"><h3>${title}${meta ? html`<b>${meta}</b>` : nothing}</h3><div class="cgrid">${cards}</div></section>` : nothing;
+const sec = (title, cards, meta = "") => cards.length ? html`<section class="sec">${title ? html`<h3>${title}${meta ? html`<b>${meta}</b>` : nothing}</h3>` : nothing}<div class="cgrid">${cards}</div></section>` : nothing;
 /** a plain card: name, state, optional label and icon */
 const card = (p, { n, s, lbl = "", icon, on = false, dim = false, tap = null, hold = null, cls = "" }) => html`
   <div class=${classMap({ card: true, [cls]: !!cls, on, unavailable: dim })} ${pressDir(p, { tap, hold })}>
@@ -66,6 +66,8 @@ const catPage = key => p => {
     const all = (svc, what) => () => p.openPopup({ type: "confirm", title: "Beschattung", big: what, sub: `${ids.length} Rollläden und Raffstores fahren gleichzeitig. Tore, Türen und Fenster bleiben, wie sie sind.`, okLabel: "Ja", ok: () => p.call("cover", svc, { entity_id: ids }) });
     if (ids.length > 1) tools = html`${btn("mdi:arrow-up", "Alle auf", all("open_cover", "Alle auf?"))}${btn("mdi:arrow-down", "Alle zu", all("close_cover", "Alle zu?"))}`;
   }
+  // Beschattung: ein gemeinsames Raster statt einer halb leeren Zeile je Raum; der Raum steht auf der Karte, wenn der Name ihn nicht schon nennt
+  if (key === "beschattung" && secs.length) return { sub: subs[key], tools, body: sec("", p.rooms.flatMap(r => r.ents.covers.filter(vis).map(e => coverCard(p, e, r)))) };
   return { sub: subs[key], tools, body: secs.length ? secs.map(x => sec(x.r.name, x.c)) : html`<div class="empty">Nichts gefunden</div>` };
 };
 
@@ -137,9 +139,7 @@ function energy(p) {
   const sid = solarTodayId(p), solarKwh = sid ? num(st[sid]?.state) : null, retKwh = eh.sun?.length ? eh.sun.reduce((a, r) => a + (r.v || 0), 0) : null;
   const own = solarKwh > 0 && retKwh != null ? Math.max(0, Math.min(1, 1 - retKwh / solarKwh)) : null;
   const use = eh.use || [], sun = eh.sol?.length ? eh.sol : eh.sun || [], max = Math.max(...use.map(r => r.v || 0), ...sun.map(r => r.v || 0), 0.001);
-  // consumers only, as in the energy popup: not the house meter, the solar or the home battery set under Settings → Energy, nothing at or below 0 W
-  const ecfg = p.config.home?.energy || {}, skip = new Set([en.power?.entity_id, ecfg.solar, ecfg.batteryPower].filter(Boolean));
-  const watts = Object.values(st).filter(s => domain(s.entity_id) === "sensor" && s.attributes.unit_of_measurement === "W" && num(s.state) > 0 && !skip.has(s.entity_id) && !p.hass.entities?.[s.entity_id]?.hidden).sort((a, b) => num(b.state) - num(a.state));
+  const watts = consumers(p);                                              // nur Geräte, keine Zähler, Phasen oder Erzeugung
   const nowH = p.netHist?.[en.power?.entity_id];
   const kpis = [
     kpi({ icon: "mdi:flash-outline", svg: "electric", em: t("Nu"), v: en.power ? fmt(val(en.power), 0) : "–", unit: "W", n: eh.peak ? t("piek vandaag {w} W om {t}", { w: fmt(eh.peak.v, 0), t: eh.peak.t }) : "", on: !!en.power, spark: nowH, tap: en.power ? () => p.moreInfo(en.power.entity_id) : null }),
@@ -158,7 +158,7 @@ function energy(p) {
         <div class="bx"><span>0</span><span>6</span><span>12</span><span>18</span><span>24</span></div>
         <div class="legend"><span><i style="background:rgba(255,255,255,.3)"></i>${t("verbruik")}</span>${sun.length ? html`<span><i style="background:rgba(255,220,130,.75)"></i>${t("zon")}</span>` : nothing}<span><i style="background:#fff"></i>${t("nu")}</span></div></div>` : nothing}
       <div class="sblks">
-        ${sblock(t("Grootverbruikers nu"), watts.slice(0, 10).map(s => srow({ icon: s.attributes.icon || "mdi:power-plug-outline", svg: s.attributes.icon ? null : "plug", name: s.attributes.friendly_name || s.entity_id, val: fmt(num(s.state), 0), unit: "W", on: num(s.state) > 100, tap: () => p.moreInfo(s.entity_id) })), `${watts.length}`)}
+        ${sblock(t("Grootverbruikers nu"), watts.slice(0, 10).map(({ s, w, room, name: n }) => srow({ icon: s.attributes.icon || "mdi:power-plug-outline", svg: s.attributes.icon ? null : "plug", name: n, sub: room?.name || "", val: fmt(w, 0), unit: "W", on: w > 100, tap: () => p.moreInfo(s.entity_id) })), `${watts.length}`)}
         ${sblock(t("Vandaag per apparaat"), plugs.map(({ a, h }) => srow({ icon: cardCfg(p, a.id).icon || "mdi:power-plug-outline", svg: cardCfg(p, a.id).icon ? null : "plug", raw: !!cardCfg(p, a.id).icon, name: cardCfg(p, a.id).name || deviceName(p.hass, a.device), sub: h.peak ? t("piek {w} W", { w: h.peak.v }) : "", tr: h.rows ? html`<div class="tr">${h.rows.filter((_, i) => i % 3 === 0).map(r => html`<i class=${classMap({ on: r.v > 0.01 })} style="height:${Math.max(10, r.v / (h.maxH || 1) * 100)}%"></i>`)}</div>` : nothing, val: fmt(h.today), unit: "kWh", tap: () => p.openPopup({ type: "appliance", a }) })), t("kWh"))}
       </div>` };
 }
@@ -210,10 +210,13 @@ function system(p) {
 /* ---------- sensors: attention first, then one block per room (or per kind) with a row per sensor ---------- */
 function sensors(p) {
   const low = p.config.home?.lowBattery ?? 20, filter = p.sensFilter || "all", group = p.sensGroup || "room";
-  const batteries = p.rooms.flatMap(r => r.ents.battery.map(e => ({ e, r, v: num(e.state?.state) }))).filter(x => x.v != null).sort((a, b) => a.v - b.v);
+  // Prozentwerte, dazu Warnkontakte „Batterie schwach“, aber nur solange sie warnen und das Gerät keinen Prozentwert meldet
+  const battList = r => { const pct = new Set(r.ents.battery.filter(e => battery(p.hass, e).v != null).map(e => e.reg.device_id).filter(Boolean)); return r.ents.battery.filter(e => { const b = battery(p.hass, e); return b.v != null || (b.weak && !pct.has(e.reg.device_id)); }); };
+  const weakDev = new Set(p.rooms.flatMap(r => r.ents.battery).filter(e => e.reg.device_id && battery(p.hass, e).weak).map(e => e.reg.device_id));
+  const batteries = p.rooms.flatMap(r => battList(r).map(e => ({ e, r, v: battery(p.hass, e).v }))).sort((a, b) => (a.v ?? 0) - (b.v ?? 0));
   const offline = p.rooms.flatMap(r => r.ents.all.filter(e => isDown(e) && !e.reg.entity_category).map(e => ({ e, r })));
   const updates = pendingUpdates(p.hass);
-  const battIds = batteries.map(b => b.e.id); if (battIds.length && p._battKey !== battIds.join()) p.loadBatteryEta(battIds);
+  const battIds = batteries.filter(b => b.v != null).map(b => b.e.id); if (battIds.length && p._battKey !== battIds.join()) p.loadBatteryEta(battIds);
   const eta = p.battEta || {}, more = id => () => p.moreInfo(id);
   const trend = e => { const h = p.lightHist?.[e.id]; if (!h) { p.loadLightHist(e.id); return html`<div class="tr"></div>`; } const g = Array.from({ length: 8 }, (_, i) => (h.bars[(new Date().getHours() + 1 + i * 3) % 24] + h.bars[(new Date().getHours() + 2 + i * 3) % 24] + h.bars[(new Date().getHours() + 3 + i * 3) % 24]) / 3); return html`<div class="tr">${g.map(v => html`<i class=${classMap({ on: v > 0 })} style="height:${Math.max(10, v * 100)}%"></i>`)}</div>`; };
   const R = {
@@ -222,17 +225,17 @@ function sensors(p) {
     door: (e, r, withRoom, kind) => srow({ icon: kind === "window" ? "mdi:window-closed-variant" : "mdi:door", svg: kind === "window" ? "window" : "door", name: label(p, e), sub: `${withRoom ? r.name + " · " : ""}${isOn(e.state) ? t("open sinds {t}", { t: relTime(e.state?.last_changed) }) : t("dicht sinds {t}", { t: relTime(e.state?.last_changed) })}`, tr: trend(e), pill: unavailable(e.state) ? t("Offline") : isOn(e.state) ? t("Open") : t("Dicht"), on: isOn(e.state), dim: unavailable(e.state), tap: more(e.id) }),
     motion: (e, r, withRoom) => srow({ icon: "mdi:motion-sensor", svg: "motion", name: label(p, e), sub: `${withRoom ? r.name + " · " : ""}${isOn(e.state) ? t("beweging nu") : t("laatst {t}", { t: relTime(e.state?.last_changed) })}${p.lightHist?.[e.id] ? ` · ${p.lightHist[e.id].count}× ${t("vandaag")}` : ""}`, tr: trend(e), pill: isOn(e.state) ? t("Nu") : t("Rustig"), on: isOn(e.state), dim: unavailable(e.state), tap: more(e.id) }),
     other: (e, r, withRoom) => srow({ icon: "mdi:checkbox-blank-circle-outline", svg: "sensor", name: label(p, e), sub: `${withRoom ? r.name + " · " : ""}${e.state?.attributes?.device_class || ""}`, pill: isOn(e.state) ? t("Aan") : t("Uit"), on: isOn(e.state), dim: unavailable(e.state), tap: more(e.id) }),
-    batt: (e, r, v, withRoom) => srow({ icon: v <= low ? "mdi:battery-20" : v <= 50 ? "mdi:battery-50" : "mdi:battery", svg: "battery", name: name(p.hass, e).replace(/ batter(y|ij)/i, ""), sub: `${withRoom ? r.name + " · " : ""}${etaText(eta[e.id]) || t("Batterij")}`, val: v, unit: "%", dim: v <= low, tap: more(e.id) }),
+    batt: (e, r, v, withRoom) => srow({ icon: v <= low ? "mdi:battery-20" : v <= 50 ? "mdi:battery-50" : "mdi:battery", svg: "battery", name: batteryName(p.hass, e.id), sub: `${withRoom ? r.name + " · " : ""}${weakDev.has(e.reg.device_id) ? "Batterie schwach" : etaText(eta[e.id]) || t("Batterij")}`, ...(v == null ? { pill: "Schwach", on: true } : { val: v, unit: "%" }), dim: v != null && v <= low, tap: more(e.id) }),
   };
-  const roomRows = (r, withRoom = false) => [...r.ents.temp.map(e => R.temp(e, r, withRoom)), ...r.ents.hum.map(e => R.hum(e, r, withRoom)), ...r.ents.doors.map(e => R.door(e, r, withRoom, "door")), ...r.ents.windows.map(e => R.door(e, r, withRoom, "window")), ...r.ents.motion.map(e => R.motion(e, r, withRoom)), ...[...r.ents.other, ...r.ents.details].map(e => R.other(e, r, withRoom)), ...r.ents.battery.filter(e => num(e.state?.state) != null).map(e => R.batt(e, r, num(e.state.state), withRoom))];
+  const roomRows = (r, withRoom = false) => [...r.ents.temp.map(e => R.temp(e, r, withRoom)), ...r.ents.hum.map(e => R.hum(e, r, withRoom)), ...r.ents.doors.map(e => R.door(e, r, withRoom, "door")), ...r.ents.windows.map(e => R.door(e, r, withRoom, "window")), ...r.ents.motion.map(e => R.motion(e, r, withRoom)), ...[...r.ents.other, ...r.ents.details].map(e => R.other(e, r, withRoom)), ...battList(r).map(e => R.batt(e, r, battery(p.hass, e).v, withRoom))];
   const block = (title, rows, meta = "") => rows.length ? html`<div class="sblk"><h3>${title}${meta ? html`<b>${meta}</b>` : nothing}</h3>${rows}</div>` : nothing;
-  const total = p.rooms.reduce((n, r) => n + roomRows(r).length, 0), lowB = batteries.filter(b => b.v <= low);
+  const total = p.rooms.reduce((n, r) => n + roomRows(r).length, 0), lowB = batteries.filter(b => b.v == null || b.v <= low || weakDev.has(b.e.reg.device_id));
   const attention = [
     ...(filter === "all" || filter === "update" ? updates.map(u => srow({ icon: u.kind === t("Firmware") ? "mdi:chip" : "mdi:update", svg: "update", name: u.title, sub: `${u.busy ? t("Bezig…") : `${u.from || "?"} → ${u.to || "?"}`}${u.canInstall ? " · " + t("tik = installeren") : ""}`, pill: t("Update"), on: true, tap: () => installUpdate(p, u) })) : []),
     ...(filter === "all" || filter === "battery" ? (filter === "battery" ? batteries : lowB).map(({ e, r, v }) => R.batt(e, r, v, true)) : []),
     ...(filter === "all" || filter === "offline" ? offline.map(({ e, r }) => srow({ icon: "mdi:lan-disconnect", svg: "network_off", name: name(p.hass, e), sub: `${r.name} · ${t("sinds {t}", { t: relTime(e.state?.last_changed) })}`, pill: t("Offline"), dim: true, tap: more(e.id) })) : []),
   ];
-  const kinds = [[t("Klimaat"), r => [...r.ents.temp.map(e => R.temp(e, r, true)), ...r.ents.hum.map(e => R.hum(e, r, true))]], [t("Deuren & ramen"), r => [...r.ents.doors.map(e => R.door(e, r, true, "door")), ...r.ents.windows.map(e => R.door(e, r, true, "window"))]], [t("Beweging"), r => r.ents.motion.map(e => R.motion(e, r, true))], [t("Overig"), r => [...r.ents.other, ...r.ents.details].map(e => R.other(e, r, true))], [t("Batterijen"), r => r.ents.battery.filter(e => num(e.state?.state) != null).map(e => R.batt(e, r, num(e.state.state), true))]];
+  const kinds = [[t("Klimaat"), r => [...r.ents.temp.map(e => R.temp(e, r, true)), ...r.ents.hum.map(e => R.hum(e, r, true))]], [t("Deuren & ramen"), r => [...r.ents.doors.map(e => R.door(e, r, true, "door")), ...r.ents.windows.map(e => R.door(e, r, true, "window"))]], [t("Beweging"), r => r.ents.motion.map(e => R.motion(e, r, true))], [t("Overig"), r => [...r.ents.other, ...r.ents.details].map(e => R.other(e, r, true))], [t("Batterijen"), r => battList(r).map(e => R.batt(e, r, battery(p.hass, e).v, true))]];
   const pills = [["all", t("Alles"), "mdi:radar", "radar", null], ["battery", lowB.length === 1 ? t("batterij") : t("batterijen"), "mdi:battery", "battery", lowB.length], ["offline", t("onbereikbaar"), "mdi:lan-disconnect", "network_off", offline.length], ["update", updates.length === 1 ? t("update") : t("updates"), "mdi:update", "update", updates.length]];
   return { sub: [tn(total, "{n} sensor", "{n} sensoren") + " " + tn(p.rooms.length, "in {n} ruimte", "in {n} ruimtes"), tn(lowB.length, "{n} batterij laag", "{n} batterijen laag"), t("{n} onbereikbaar", { n: offline.length }), updates.length ? tn(updates.length, "{n} update", "{n} updates") : ""].filter(Boolean).join(" · "),
     head: html`<div class="ppills">${pills.map(([k, l, icon, svg, n]) => html`<button class=${classMap({ on: filter === k })} @click=${() => { p.sensFilter = k; }}>${ico(icon, svg)}${n != null ? `${n} ${l}` : l}</button>`)}</div>`,
@@ -253,7 +256,7 @@ function cameras(p) {
     return html`<div class=${classMap({ card: true, cam: true, unavailable: unavailable(s) })}
         ${pressDir(p, { tap: () => p.openPopup({ type: "camera", s }), hold: () => p.moreInfo(s.entity_id) })}>
       ${pic ? html`<hcn-cam-snap .src=${pic} .stream=${camStream(s)} .live=${!!cardCfg(p, s.entity_id).live}></hcn-cam-snap>` : nothing}
-      <div class="n">${s.attributes.friendly_name || s.entity_id}</div>
+      <div class="n">${fullName(p.hass, s.entity_id)}</div>
       <div class="s">${unavailable(s) ? t("Onbereikbaar") : s.state === "recording" ? t("Neemt op") : s.state === "streaming" ? t("Live") : roomName || t("Inactief")}</div>
       ${!pic ? html`<div class="i">${ico("mdi:cctv")}</div>` : nothing}
     </div>`;

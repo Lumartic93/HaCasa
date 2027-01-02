@@ -1,6 +1,7 @@
 // Search bar under the navigation: rooms, pages and entities. Tap = open the matching popup (or HA's dialog).
 import { html, nothing } from "lit";
 import { anyIco } from "./cards.js";
+import { fullName } from "./model.js";
 import { t, locale } from "./i18n.js";
 import { domain, num, isOn, unavailable, icon } from "./util.js";
 import { PAGES } from "./pages.js";
@@ -37,7 +38,7 @@ export function searchResults(p, q) {
   const inRoom = new Map(); for (const r of p.rooms) for (const e of r.ents.all) inRoom.set(e.id, { e, r });
   for (const s of Object.values(p.hass.states)) {
     const d = domain(s.entity_id); if (QUIET.has(d)) continue;
-    const n = s.attributes.friendly_name || s.entity_id;
+    const n = fullName(p.hass, s.entity_id);
     if (!hit(n) && !hit(s.entity_id)) continue;
     const m = inRoom.get(s.entity_id);
     hits.push({ label: n, sub: m ? m.r.name : (p.hass.localize?.(`component.${d}.entity_component._.name`) || d.replace(/_/g, " ")), icon: (p.config.cards || {})[s.entity_id]?.icon || s.attributes.icon || DOM_ICON[d] || "mdi:circle-outline", state: stateText(p, s), rank: (starts(n) ? 0 : 2) + (m ? 0 : 1), go: () => { p.search = ""; openFor(p, s, m); } });

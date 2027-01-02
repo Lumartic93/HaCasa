@@ -7,8 +7,79 @@ const DOOR = ["door", "garage_door", "opening", "garage"];
 const WINDOW = ["window"];
 const MOTION = ["motion", "occupancy", "presence"];
 const AIR = ["carbon_dioxide", "volatile_organic_compounds", "volatile_organic_compounds_parts", "pm25", "pm10", "pm1", "aqi", "nitrogen_dioxide", "ozone"];
-const APPLIANCE_RE = /(was|wash|droger|dryer|vaatwas|dish|oven|koffie|coffee|magnetron|microwave|airfryer|stofzuig|pomp|pump|boiler|warmtepomp|heatpump)/i;
+export const APPLIANCE_RE = /(was|wash|droger|dryer|vaatwas|dish|oven|koffie|coffee|magnetron|microwave|airfryer|stofzuig|pomp|pump|boiler|warmtepomp|heatpump)/i;
 
+
+/* ---------- Namen: Home Assistant meldet oft nur „Batterie“ oder „Leistung“; dann gehört der Gerätename dazu ---------- */
+export const deviceName = (hass, id) => { const d = hass.devices?.[id]; return d ? (d.name_by_user || d.name || id) : id; };
+const GENERIC = new RegExp("^(" + ["batterie", "batterie(stand|ladung|status)", "batterie (schwach|leer|ladestand)", "akku(stand)?", "ladestand", "battery( level| low)?", "batterij", "(geräte)?temperatur", "(device )?temperature", "(luft)?feuchtigkeit", "luftfeuchte", "humidity",
+  "(wirk)?leistung", "power", "energie", "energy", "verbrauch", "strom(stärke)?", "spannung", "voltage", "current", "tür", "tuer", "door", "fenster", "window", "kontakt", "contact", "öffnung", "opening", "bewegung(smelder)?", "motion", "belegung", "anwesenheit", "occupancy", "presence",
+  "helligkeit", "beleuchtungsstärke", "illuminance", "überhitzung", "signalstärke", "verbindungsqualität", "linkquality", "schalter", "switch", "steckdose", "licht", "light", "lampe", "rollladen", "rollo", "cover", "thermostat", "heizung", "schloss", "lock", "kamera", "camera", "firmware", "update", "status"].join("|") + ")( \\d+)?$", "i");
+const plainName = s => (s || "").toLowerCase().replace(/[^a-z0-9äöüß]+/g, " ").trim();
+const SELF_DC = ["door", "garage_door", "opening", "garage", "window", "motion", "occupancy", "presence"];
+/** Anzeigename einer Entität: wie in Home Assistant, ein nichtssagender Name bekommt den Gerätenamen davor */
+export function fullName(hass, id) {
+  const s = hass.states[id], fn = s?.attributes?.friendly_name || hass.entities?.[id]?.name || "", dev = hass.entities?.[id]?.device_id, d = dev && hass.devices?.[dev];
+  if (!fn) return d ? deviceName(hass, dev) : id;
+  if (!d || !GENERIC.test(fn.trim())) return fn;
+  const dn = deviceName(hass, dev), dom = domain(id);
+  if (plainName(dn).includes(plainName(fn)) || !["sensor", "binary_sensor", "update"].includes(dom) || SELF_DC.includes(s?.attributes?.device_class)) return dn;
+  return `${dn} · ${fn}`;
+}
+/** Name ohne das Wort für die Batterie am Ende („Flur - Bewegungsmelder“ statt „Flur - Bewegungsmelder · Batterie“) */
+export const batteryName = (hass, id) => { const n = fullName(hass, id); return n.replace(/[\s·:–-]*\b(batter(y|ij|ie)(stand|ladung)?|akku(stand)?)( (level|low|schwach|leer|ladestand))?$/i, "").trim() || n; };
+
+/* ---------- Batterien: Prozentwert oder Warnkontakt „Batterie schwach“; der Hausakku ist keine Gerätebatterie ---------- */
+export const battery = (hass, e) => { const s = hass?.states?.[e.id] || e.state; return domain(e.id) === "binary_sensor" ? { v: null, weak: isOn(s) } : { v: num(s?.state), weak: false }; };
+const STORAGE_RE = /hausakku|speicher|powerwall|solakon|home_battery/i;
+
+/* ---------- Raumtemperatur: nur Fühler, die die Raumluft messen ---------- */
+const NOT_AIR = /schrank|kabelf(ü|ue|u)hler|warmwasser|wasser|speicher|vorlauf|r(ü|ue|u)cklauf|boiler|kessel|puffer|fu(ß|ss)boden|heizkreis|w(ä|ae|a)rmepumpe|wechselrichter|inverter|solakon|solar|k(ü|ue|u)hl|gefrier|freezer|fridge|water|flow|return|cpu|chip|prozessor|au(ß|ss)en|outdoor|outside/i;
+const OUTDOOR = /^(hausta?ü?u?e?r|eingang|garten|terrasse|balkon|carport|einfahrt|hof|au(ß|ss)en.*|garden|outdoor|outside|driveway)$/i;
+/** liegt der Raum im Freien (Haustür, Garten, Carport …)? Dann zählt er nicht zum Hausmittel */
+export const isOutdoor = r => OUTDOOR.test(r.name.trim());
+function roomTemp(hass, area, ents) {
+  const own = area.temperature_entity_id && num(hass.states[area.temperature_entity_id]?.state);
+  if (own != null) return own;
+  const air = ents.temp.filter(e => !NOT_AIR.test(`${e.id} ${e.state?.attributes?.friendly_name || ""} ${e.reg.device_id ? deviceName(hass, e.reg.device_id) : ""}`));
+  const hum = new Set(ents.hum.map(e => e.reg.device_id).filter(Boolean)), good = air.filter(e => hum.has(e.reg.device_id));
+  const v = avg(good) ?? avg(air);                                         // Fühler mit Luftfeuchte am selben Gerät messen sicher Raumluft
+  if (v != null) return v;
+  const th = ents.climate.map(e => num(e.state?.attributes?.current_temperature)).filter(x => x != null);
+  return th.length ? th.reduce((a, b) => a + b, 0) / th.length : null;
+}
+
+/* ---------- Türen, Tore und Fenster mit Antrieb (cover) zählen wie Kontakte ---------- */
+const COVER_DOOR = ["door", "garage", "gate"];
+/** offene und geschlossene Türen und Fenster eines Raums, Kontakte und Antriebe zusammen. Hat ein Antrieb einen Kontakt am selben Gerät, zählt nur der Kontakt */
+export function openings(r) {
+  const e = r.ents, seen = new Set([...e.doors, ...e.windows].map(x => x.reg.device_id).filter(Boolean)), cov = e.covers.filter(c => !(c.reg.device_id && seen.has(c.reg.device_id)));
+  const dc = c => c.state?.attributes?.device_class;
+  return { doors: [...e.doors, ...cov.filter(c => COVER_DOOR.includes(dc(c)))], windows: [...e.windows, ...cov.filter(c => dc(c) === "window")] };
+}
+export const isOpen = e => isOn(e.state) || (domain(e.id) === "cover" && ["opening", "closing"].includes(e.state?.state));
+
+/* ---------- Verbraucher: nur Geräte, keine Zähler, Phasen, Erzeugung oder Speicher ---------- */
+const NOT_CONSUMER = /tibber|pulse|z(ä|ae|a)hler|smart_?meter|stromz|netz_?(bezug|leistung|einspeis)|einspeis|export|grid|solar|\bpv|_pv|pv_|photovolt|production|erzeug|inverter|wechselrichter|deye|batter|akku|solakon|speicher|phase|_[abc]_(wirk)?(leistung|power)|minim|maxim|durchschnitt|average|gesamt|total|heizleistung|w(ä|ae)rmeleistung|thermal|nennleistung|sollleistung/i;
+/** die größten Verbraucher jetzt, je Gerät ein Eintrag: { s, w, a, room, name } */
+export function consumers(p) {
+  const hass = p.hass, cfg = p.config.home?.energy || {}, skip = new Set([cfg.power, cfg.solar, cfg.batteryPower].filter(Boolean)), best = new Map();
+  const appl = new Map(p.rooms.flatMap(room => room.ents.appliances.filter(a => a.power).map(a => [a.power.id, { a, room }])));
+  const rank = x => x.a ? 1 : 0;
+  for (const s of Object.values(hass.states)) {
+    const u = s.attributes.unit_of_measurement, id = s.entity_id;
+    if (domain(id) !== "sensor" || (u !== "W" && u !== "kW") || skip.has(id) || hass.entities?.[id]?.hidden) continue;
+    const w = num(s.state) * (u === "kW" ? 1000 : 1); if (!(w > 1)) continue;
+    const reg = hass.entities?.[id] || {}, m = appl.get(id);
+    if (!m?.a.switch && NOT_CONSUMER.test(`${id} ${s.attributes.friendly_name || ""} ${reg.device_id ? deviceName(hass, reg.device_id) : ""}`)) continue;
+    const key = reg.device_id || id, x = { s, w, a: m?.a || null, room: m?.room || p.rooms.find(r => r.ents.all.some(e => e.id === id)) || null,
+      name: (m && p.config.cards?.[m.a.id]?.name) || p.config.cards?.[id]?.name || (reg.device_id ? deviceName(hass, reg.device_id) : fullName(hass, id)) }, old = best.get(key);
+    if (!old || rank(x) > rank(old) || (rank(x) === rank(old) && x.w > old.w)) best.set(key, x);
+  }
+  return [...best.values()].sort((a, b) => b.w - a.w);
+}
+/** Haushaltsgerät (Waschmaschine, Wärmepumpe …) oder nur eine Messsteckdose mit Dauerlast (Netzwerkschrank)? */
+export const isAppliance = (hass, a) => !!a.op || APPLIANCE_RE.test(a.device ? deviceName(hass, a.device) : "") || APPLIANCE_RE.test(a.switch?.state?.attributes?.friendly_name || "");
 
 /** All entities with their resolved area, skipping hidden/disabled ones. */
 export function entitiesByArea(hass) {
@@ -55,6 +126,7 @@ function classify(list, config = {}, hass = {}) {
     else if (d === "cover") r.covers.push(e);
     else if (d === "climate") r.climate.push(e);
     else if (d === "binary_sensor") {
+      if (dc === "battery") { r.battery.push(e); continue; }
       const k = config.cards?.[e.id]?.kind;                                 // card setting "Soort" wins over the device class
       if (k ? k === "door" : DOOR.includes(dc)) r.doors.push(e); else if (k ? k === "window" : WINDOW.includes(dc)) r.windows.push(e);
       else if (k ? k === "motion" : MOTION.includes(dc)) r.motion.push(e); else r.other.push(e);
@@ -66,6 +138,9 @@ function classify(list, config = {}, hass = {}) {
       else if (isOpState(e)) r.opstate.push(e);
     }
   }
+  // Hausakku (Gerät misst auch Leistung) ist keine Gerätebatterie; Prozentwerte vor Warnkontakten, damit „erste Batterie des Geräts“ den Wert liefert
+  const pwDev = new Set(list.filter(e => e.state?.attributes?.device_class === "power").map(e => e.reg.device_id).filter(Boolean));
+  r.battery = r.battery.filter(e => !pwDev.has(e.reg.device_id) && !STORAGE_RE.test(e.id) && e.id !== config.home?.energy?.battery).sort((a, b) => (domain(a.id) === "binary_sensor") - (domain(b.id) === "binary_sensor"));
   // appliance = a device with a power sensor and (a switch or an appliance-like name)
   // pro Gerät zuerst die echte Stromaufnahme, Heiz-/Wärmeleistung (Wolf CHA …) zuletzt
   const pwRank = e => /leistungsaufnahme|stromaufnahme|power_consumption/.test(e.id) ? 0 : /heiz|waerme|wärme|thermal|heat|sekundaer|sekundär/.test(e.id) ? 2 : 1;
@@ -169,7 +244,7 @@ export function buildRooms(hass, config) {
       // photo file named after the area name, or else after the area id (stays put when the area is renamed)
       images: pg.image || full(a.picture) || !config.roomImage ? null : [...new Set([s, slug(a.area_id)])].map(x => config.roomImage.replace("{slug}", x)),
       ents,
-      temp: avg(ents.temp), hum: avg(ents.hum),
+      temp: roomTemp(hass, a, ents), hum: avg(ents.hum),
       motion: latest(ents.motion),
       motionOn: ents.motion.filter(e => !config.home?.bannerSensors || config.home.bannerSensors.includes(e.id)).some(e => isOn(e.state)),
       lightsOn: ents.lights.filter(e => isOn(e.state)).length,
@@ -206,16 +281,17 @@ export function buildHome(hass, config, rooms, notifications = []) {
   const h = config.home || {};
   const all = rooms.flatMap(r => r.ents.all.map(e => ({ ...e, room: r })));
   const lights = rooms.flatMap(r => r.ents.lights.map(e => ({ ...e, room: r })));
-  const doors = rooms.flatMap(r => r.ents.doors.map(e => ({ ...e, room: r })));
-  const windows = rooms.flatMap(r => r.ents.windows.map(e => ({ ...e, room: r })));
+  const doors = rooms.flatMap(r => openings(r).doors.map(e => ({ ...e, room: r })));
+  const windows = rooms.flatMap(r => openings(r).windows.map(e => ({ ...e, room: r })));
   const persons = Object.values(hass.states).filter(s => domain(s.entity_id) === "person");
 
   const low = h.lowBattery ?? 20;
   const attention = [];
   for (const e of all) if (isDown(e) && !e.reg.entity_category && domain(e.id) !== "sensor" && domain(e.id) !== "binary_sensor")
-    attention.push({ kind: "unavailable", id: e.id, name: e.state?.attributes?.friendly_name || e.reg.name || e.id, room: e.room, since: e.state?.last_changed, text: t("onbereikbaar"), icon: "mdi:lan-disconnect" });
-  for (const r of rooms) for (const e of r.ents.battery) { const v = num(e.state?.state); if (v != null && v <= low)
-    attention.push({ kind: "battery", id: e.id, name: (e.state?.attributes?.friendly_name || e.id).replace(/ batter(y|ij)/i, ""), room: r, value: v, text: t("batterij {n}%", { n: v }), icon: "mdi:battery-20" }); }
+    attention.push({ kind: "unavailable", id: e.id, name: fullName(hass, e.id), room: e.room, since: e.state?.last_changed, text: t("onbereikbaar"), icon: "mdi:lan-disconnect" });
+  const told = new Set();                                                  // je Gerät nur eine Meldung: Prozentwert vor „Batterie schwach“
+  for (const r of rooms) for (const e of r.ents.battery) { const { v, weak } = battery(hass, e), dev = e.reg.device_id || e.id; if (told.has(dev) || !(weak || (v != null && v <= low))) continue;
+    told.add(dev); attention.push({ kind: "battery", id: e.id, name: batteryName(hass, e.id), room: r, value: v ?? 0, weak, text: weak ? "Batterie schwach" : t("batterij {n}%", { n: v }), icon: "mdi:battery-20" }); }
   for (const n of notifications) attention.push({ kind: "notification", id: n.notification_id, name: n.title || t("Melding"), text: (n.message || "").replace(/\s+/g, " ").slice(0, 80), icon: "mdi:bell-outline", since: n.created_at });
   for (const s of Object.values(hass.states)) if (domain(s.entity_id) === "update" && s.state === "on" && !(s.attributes.skipped_version && s.attributes.skipped_version === s.attributes.latest_version))
     attention.push({ kind: "update", id: s.entity_id, name: s.attributes.title || (s.attributes.friendly_name || s.entity_id).replace(/ update$/i, ""), text: t("update {v}", { v: s.attributes.latest_version || "" }).trim(), icon: "mdi:update", since: s.last_changed });
@@ -230,7 +306,7 @@ export function buildHome(hass, config, rooms, notifications = []) {
   const scenes = h.scenes ? h.scenes.map(id => hass.states[id]).filter(Boolean)
     : Object.values(hass.states).filter(s => domain(s.entity_id) === "scene").slice(0, 4);
 
-  const temps = rooms.map(r => r.temp).filter(x => x != null), hums = rooms.map(r => r.hum).filter(x => x != null);
+  const temps = rooms.filter(r => !isOutdoor(r)).map(r => r.temp).filter(x => x != null), hums = rooms.map(r => r.hum).filter(x => x != null);
   const en = h.energy || {};
   const calendars = h.calendars || Object.values(hass.states).filter(s => domain(s.entity_id) === "calendar").map(s => s.entity_id);
   return {
@@ -242,13 +318,12 @@ export function buildHome(hass, config, rooms, notifications = []) {
     temp: h.temperature ? num(hass.states[h.temperature]?.state) : (temps.length ? temps.reduce((a, b) => a + b, 0) / temps.length : null),
     hum: h.humidity ? num(hass.states[h.humidity]?.state) : (hums.length ? hums.reduce((a, b) => a + b, 0) / hums.length : null),
     lights, lightsOn: lights.filter(e => isOn(e.state)),
-    doors, doorsOpen: doors.filter(e => isOn(e.state)),
-    windows, windowsOpen: windows.filter(e => isOn(e.state)),
+    doors, doorsOpen: doors.filter(isOpen),
+    windows, windowsOpen: windows.filter(isOpen),
     motion: rooms.filter(r => r.motionOn),
     attention, waste, scenes,
     energy: { power: hass.states[en.power], today: hass.states[en.today], returned: hass.states[en.returned], gas: hass.states[en.gas] },
   };
 }
 
-export const deviceName = (hass, id) => { const d = hass.devices?.[id]; return d ? (d.name_by_user || d.name || id) : id; };
-export const name = (hass, e) => (e.state?.attributes?.friendly_name) || e.reg?.name || hass.states[e.id]?.attributes?.friendly_name || e.id;
+export const name = (hass, e) => hass.states[e.id] ? fullName(hass, e.id) : e.state?.attributes?.friendly_name || e.reg?.name || e.id;

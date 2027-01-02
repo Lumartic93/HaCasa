@@ -7,6 +7,7 @@ import { t, locale } from "./i18n.js";
 import { icon, isOn, domain, unavailable, num } from "./util.js";
 import { roomPresets, applyPreset, presetMatches } from "./features.js";
 import { label, isHidden } from "./cards.js";
+import { openings, isOpen } from "./model.js";
 import { tempTile } from "./temptile.js";
 
 const ni = (n, cls = "") => html`<i class=${"ni " + cls} style=${`--m:url("${icon(n)}")`}></i>`;
@@ -30,14 +31,15 @@ const ctCapable = s => (s.attributes.supported_color_modes || []).some(m => CT_M
 
 /** Helligkeit aller eingeschalteten Lampen im Raum (Mittel), 0 wenn alle aus */
 function roomLevel(p, r) {
-  const on = lightsOf(p, r).filter(isOn);
+  const all = lightsOf(p, r).filter(isOn), dim = all.filter(dimmable), on = dim.length ? dim : all;   // nicht dimmbare Lampen verfälschen den Wert nicht
   if (!on.length) return 0;
   const v = on.map(s => s.attributes.brightness != null ? s.attributes.brightness / 2.55 : 100);
   return Math.round(v.reduce((a, b) => a + b, 0) / v.length);
 }
 function setLevel(p, r, pct) {
-  const ls = lightsOf(p, r), on = ls.filter(isOn), target = (on.length ? on : ls);
+  const ls = lightsOf(p, r), on = ls.filter(isOn); let target = on.length ? on : ls;
   if (!target.length) return;
+  if (pct > 0 && !target.some(dimmable)) target = ls.filter(dimmable);      // an ist nur, was sich nicht dimmen lässt: dann die dimmbaren Lampen des Raums
   if (pct <= 0) { p.call("light", "turn_off", { entity_id: ls.map(s => s.entity_id) }); return; }
   const dim = target.filter(dimmable).map(s => s.entity_id), plain = target.filter(s => !dimmable(s)).map(s => s.entity_id);
   if (dim.length) p.call("light", "turn_on", { entity_id: dim, brightness_pct: pct });
@@ -50,11 +52,11 @@ function togglePower(p, r) {
 }
 /** Lichtstimmung: alle an (oder bisher eingeschalteten) Lampen auf die Farbtemperatur, Helligkeit bleibt */
 function applyMood(p, r, m) {
-  const ls = lightsOf(p, r), on = ls.filter(isOn), target = on.length ? on : ls;
+  const ls = lightsOf(p, r), on = ls.filter(isOn), fits = on.some(ctCapable), target = fits ? on : on.length ? ls.filter(ctCapable) : ls;   // an ist nur, was keinen Weißton kann: dann die passenden Lampen
   const ct = target.filter(ctCapable).map(s => s.entity_id), rest = target.filter(s => !ctCapable(s)).map(s => s.entity_id);
-  const bri = on.length ? {} : { brightness_pct: m.key === "warm" ? 60 : m.key === "natur" ? 80 : 100 };
+  const bri = fits ? {} : { brightness_pct: m.key === "warm" ? 60 : m.key === "natur" ? 80 : 100 };
   if (ct.length) p.call("light", "turn_on", { entity_id: ct, color_temp_kelvin: m.k, ...bri });
-  if (rest.length) p.call("light", "turn_on", { entity_id: rest, ...bri });
+  if (rest.length && !on.length) p.call("light", "turn_on", { entity_id: rest, ...bri });
 }
 function moodActive(p, r, m) {
   const on = lightsOf(p, r).filter(isOn).filter(ctCapable);
@@ -66,9 +68,10 @@ function chips(p, r) {
   if (r.temp != null) out.push([ni("thermometer"), f(r.temp) + "°"]);
   if (r.hum != null) out.push([ni("water"), Math.round(r.hum) + " %"]);
   if (e.lights.length) out.push([ni("bulb"), r.lightsOn ? `${r.lightsOn} an` : "Aus"]);
-  const cov = e.covers.map(c => p.hass.states[c.id]).filter(s => s && !unavailable(s));
+  const op = openings(r), gates = new Set([...op.doors, ...op.windows].map(x => x.id));
+  const cov = e.covers.filter(c => !gates.has(c.id)).map(c => p.hass.states[c.id]).filter(s => s && !unavailable(s));
   if (cov.length) { const open = cov.filter(s => s.state === "open" || s.state === "opening").length; out.push([ni("blinds"), open === 0 ? "Zu" : open === cov.length ? "Offen" : `${open} offen`]); }
-  const doors = [...e.doors, ...e.windows].filter(x => isOn(x.state)).length;
+  const doors = [...op.doors, ...op.windows].filter(isOpen).length;
   if (doors) out.push([ni("door"), `${doors} offen`]);
   return out.length ? html`<div class="nr-chips">${out.map(([i, v]) => html`<span>${i}${v}</span>`)}</div>` : nothing;
 }
@@ -184,6 +187,7 @@ export const novaRoomStyles = css`
     .nr-moods + .nr-lights,.nr-moods + .nr-strip{margin-top:12px}
     .scroll.nova .nr-strip{margin-top:14px}
     .nr-tabs + .nr-strip,.nr-tabs + .nr-lights,.nr-tabs + .nr-empty{margin-top:14px!important}
+    .nr-title + .nr-strip,.nr-title + .nr-lights{margin-top:22px!important}
     .nr-strip + .nr-temps{margin-top:10px}
     .rsheet .rg a{gap:10px;padding:0 10px 0 7px;min-width:0}
     .rsheet .rg a .ri{width:32px;height:32px;border-radius:50%;background:rgba(196,172,136,.14);color:#c4ac88;display:grid;place-items:center;flex:none}

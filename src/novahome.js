@@ -5,7 +5,8 @@ import { html, nothing, css } from "lit";
 import { classMap } from "lit/directives/class-map.js";
 import { t, locale } from "./i18n.js";
 import { icon, num, isOn, domain, unavailable, greeting } from "./util.js";
-import { pressDir, camStream, cardCfg, wxDays, condText } from "./cards.js";
+import { pressDir, label, camStream, cardCfg, wxDays, condText } from "./cards.js";
+import { fullName, isAppliance } from "./model.js";
 import { nextEvent, applianceState } from "./extras2.js";
 import { wxIcon } from "./sky.js";
 
@@ -54,7 +55,7 @@ function security(p, h) {
   const open = [...h.doorsOpen, ...h.windowsOpen], locks = p.rooms.flatMap(r => r.ents.locks), unlocked = locks.filter(e => p.hass.states[e.id]?.state === "unlocked");
   const a = h.alarm, alarm = a ? (ALARM[a.state] || a.state) : null, warn = open.length > 0 || unlocked.length > 0 || a?.state === "triggered";
   const title = a?.state === "triggered" ? "Alarm!" : open.length ? `${open.length} offen` : unlocked.length ? "Nicht abgeschlossen" : "Alles ruhig";
-  const sub = open.length ? open.slice(0, 2).map(e => e.state?.attributes?.friendly_name || e.id).join(", ") : "Keine Tür, kein Fenster offen";
+  const sub = open.length ? open.slice(0, 2).map(e => label(p, e)).join(", ") : "Keine Tür, kein Fenster offen";
   return html`<div class=${classMap({ "nh-sec": true, warn })} @click=${() => p.openPopup({ type: "security" })}>
     <div class="hd"><small>Sicherheit</small><span class="ib">${ni("shield")}</span></div>
     <h2>${title}</h2><div class="sub">${sub}</div>
@@ -79,7 +80,7 @@ function catInfo(p, h, key) {
   if (key === "licht") { const n = h.lights.length; return n ? { on: h.lightsOn.length > 0, s: h.lightsOn.length ? `${h.lightsOn.length} an` : "alle aus" } : null; }
   if (key === "klima") { const c = p.rooms.flatMap(r => r.ents.climate); return c.length || h.temp != null ? { on: c.some(e => st(e.id)?.attributes?.hvac_action === "heating"), s: h.temp != null ? `Ø ${fmt(h.temp)}°` : `${c.length} Geräte` } : null; }
   if (key === "beschattung") { const c = p.rooms.flatMap(r => r.ents.covers), o = c.filter(e => ["open", "opening"].includes(st(e.id)?.state)); return c.length ? { on: o.length > 0, s: o.length ? `${o.length} offen` : "alle zu" } : null; }
-  if (key === "medien") { const m = all.filter(e => domain(e.id) === "media_player"), pl = m.filter(e => st(e.id)?.state === "playing"); return m.length ? { on: pl.length > 0, s: pl.length ? `${pl.length} spielt` : "alles aus" } : null; }
+  if (key === "medien") { const m = all.filter(e => domain(e.id) === "media_player"), pl = m.filter(e => st(e.id)?.state === "playing"); return m.length ? { on: pl.length > 0, s: pl.length ? `${pl.length} ${pl.length === 1 ? "spielt" : "spielen"}` : "alles aus" } : null; }
   return null;
 }
 
@@ -91,7 +92,8 @@ function roomActive(p, r) {
   if (e.fans.some(on) || e.humidifiers.some(on)) return true;
   if (e.media.some(x => ["playing", "buffering"].includes(x.state?.state))) return true;
   if (e.vacuums.some(x => ["cleaning", "returning"].includes(x.state?.state))) return true;
-  return e.appliances.some(a => { try { return applianceState(p.hass, a, cardCfg(p, a.id).threshold ?? 5).st === "running"; } catch { return false; } });
+  return e.appliances.some(a => { if (!isAppliance(p.hass, a)) return false;   // Messsteckdose mit Dauerlast
+    try { return applianceState(p.hass, a, cardCfg(p, a.id).threshold ?? 5).st === "running"; } catch { return false; } });
 }
 
 function areas(p, h) {
@@ -147,7 +149,7 @@ function cameras(p) {
     <div class="nh-g">${cams.map(s => { const pic = s.attributes.entity_picture;
       return html`<div class=${classMap({ "nh-cam": true, off: unavailable(s) })} ${pressDir(p, { tap: () => p.openPopup({ type: "camera", s }), hold: () => p.moreInfo(s.entity_id) })}>
         ${pic ? html`<hcn-cam-snap .src=${pic} .stream=${camStream(s)} .live=${!!cardCfg(p, s.entity_id).live}></hcn-cam-snap>` : nothing}
-        ${!unavailable(s) ? html`<em>LIVE</em>` : nothing}<span>${ni("camera")}${(s.attributes.friendly_name || s.entity_id).replace(/\s*-\s*Kamera$/i, "")}</span></div>`; })}</div>`;
+        ${!unavailable(s) ? html`<em>LIVE</em>` : nothing}<span>${ni("camera")}${fullName(p.hass, s.entity_id).replace(/\s*-\s*Kamera$/i, "")}</span></div>`; })}</div>`;
 }
 
 /** keys the new layout shows itself; everything else on the home page follows below as „Weitere Karten“ */
