@@ -5,8 +5,8 @@ import { html, nothing } from "lit";
 import { classMap } from "lit/directives/class-map.js";
 import { t, tn, locale } from "./i18n.js";
 import { domain, num, isOn, unavailable, relTime, sinceText, icon } from "./util.js";
-import { name, deviceName } from "./model.js";
-import { label, mediaView, condText, condIcon, condSvg, ico, cardCfg, lightCaps, dot } from "./cards.js";
+import { name, deviceName, consumers } from "./model.js";
+import { label, mediaView, condText, condIcon, condSvg, ico, cardCfg, lightCaps, dot, askToggle } from "./cards.js";
 import { liveTick } from "./cards2.js";
 import { energyFlow } from "./cards2.js";
 import { calendarBody, whenText } from "./calendar.js";
@@ -112,17 +112,11 @@ export function energyPopup(p, pop, ui) {
   const solAt = tm => sol.find(x => x.t.getHours() === tm.getHours())?.v || 0;
   const bars = rows ? (rows.length ? html`<div class="ebars">${rows.map(x => html`<i class=${classMap({ now: x.t.getHours() === nowH })} style=${`height:${Math.max(3, x.v / max * 100)}%`} title=${`${x.t.getHours()}:00 · ${x.v.toFixed(2)} kWh`}><b style=${`height:${Math.min(100, solAt(x.t) / Math.max(x.v, 0.001) * 100)}%`}></b></i>`)}</div><div class="bars-x"><span>0</span><span>6</span><span>12</span><span>18</span><span>24</span></div>` : html`<div class="sub">${t("Nog geen gegevens voor vandaag")}</div>`) : html`<div class="sub">${t("Laden…")}</div>`;
   // the biggest consumers right now: W sensors, with the switch of the plug they belong to
-  const skip = new Set([en.power?.entity_id, cfg.solar, cfg.batteryPower].filter(Boolean));
-  const appl = p.rooms.flatMap(rm => rm.ents.appliances.filter(a => a.power).map(a => ({ a, rm })));
-  const watts = Object.values(hass.states).filter(s => domain(s.entity_id) === "sensor" && ["W", "kW"].includes(s.attributes.unit_of_measurement) && num(s.state) != null && !skip.has(s.entity_id) && !hass.entities?.[s.entity_id]?.hidden)
-    .map(s => ({ s, w: s.attributes.unit_of_measurement === "kW" ? num(s.state) * 1000 : num(s.state) })).filter(x => x.w > 1).sort((a, b) => b.w - a.w).slice(0, 5)
-    .map(x => { const m = appl.find(y => y.a.power.id === x.s.entity_id); const rm = m?.rm || p.rooms.find(r => r.ents.all.some(e => e.id === x.s.entity_id)); const sw = m?.a.switch;
-      const idle = rm?.motion && !rm.motionOn && Date.now() - new Date(rm.motion.last_changed) > 45 * 60000;
-      return { ...x, rm, sw, nm: m ? (cardCfg(p, m.a.id).name || deviceName(hass, m.a.device)) : (x.s.attributes.friendly_name || x.s.entity_id).replace(/ (power|vermogen)$/i, ""), idle }; });
+  const watts = consumers(p).slice(0, 5).map(x => { const rm = x.room, idle = rm?.motion && !rm.motionOn && Date.now() - new Date(rm.motion.last_changed) > 45 * 60000; return { ...x, rm, sw: x.a?.switch, nm: x.name, idle }; });
   return ui.wrap(t("Energie"), big, sub, html`${flow}
     ${en.today || cfg.solarToday ? html`<div class="prow"><span>${t("Vandaag")}</span><b>${[today != null ? `${fmt(today)} kWh ${t("verbruikt")}` : null, solarToday != null ? `${fmt(solarToday)} kWh ${t("zon")}` : null, price && today != null ? (today * price).toLocaleString(locale(), { style: "currency", currency: "EUR" }) : null].filter(Boolean).join(" · ")}</b></div>${bars}` : nothing}
     ${watts.length ? html`<div class="prow"><span>${t("Grootverbruikers nu")}</span><b>${t("tik = details, de knop schakelt")}</b></div>
-      <ul style="margin-top:8px">${watts.map(x => html`<li class=${classMap({ on: x.sw ? isOn(x.sw.state) : false, tap: true })} @click=${() => p.moreInfo(x.s.entity_id)}>${ico(x.s.attributes.icon || "mdi:power-plug-outline", x.s.attributes.icon ? null : "plug")}<div>${x.nm}<small>${[x.rm?.name, x.idle ? html`<b class="hint">${t("niemand in de kamer")}</b>` : null].filter(Boolean).map((y, i) => html`${i ? " · " : ""}${y}`)}</small></div><span class="st">${fmt(x.w, 0)} W${x.sw ? html`<button class="sw" title=${isOn(x.sw.state) ? t("Uitzetten") : t("Aanzetten")} @click=${ev => { stop(ev); p.call("switch", "toggle", { entity_id: x.sw.id }); }}><ha-icon icon="mdi:power"></ha-icon></button>` : nothing}</span></li>`)}</ul>` : nothing}
+      <ul style="margin-top:8px">${watts.map(x => html`<li class=${classMap({ on: x.sw ? isOn(x.sw.state) : false, tap: true })} @click=${() => p.moreInfo(x.s.entity_id)}>${ico(x.s.attributes.icon || "mdi:power-plug-outline", x.s.attributes.icon ? null : "plug")}<div>${x.nm}<small>${[x.rm?.name, x.idle ? html`<b class="hint">${t("niemand in de kamer")}</b>` : null].filter(Boolean).map((y, i) => html`${i ? " · " : ""}${y}`)}</small></div><span class="st">${fmt(x.w, 0)} W${x.sw ? html`<button class="sw" title=${isOn(x.sw.state) ? t("Uitzetten") : t("Aanzetten")} @click=${ev => { stop(ev); askToggle(p, x.sw.id, x.nm); }}><ha-icon icon="mdi:power"></ha-icon></button>` : nothing}</span></li>`)}</ul>` : nothing}
     <ul>${en.returned ? ui.li("mdi:transmission-tower-export", t("Teruggeleverd"), r(en.returned, "kWh")) : nothing}${en.gas ? ui.li("mdi:fire", t("Gas"), r(en.gas, "m³")) : nothing}</ul>`);
 }
 

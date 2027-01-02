@@ -7,7 +7,7 @@ import { name, deviceName } from "./model.js";
 import { PAGES } from "./pages.js";
 import { keypad, bars } from "./extras.js";
 import { eventWhen, timeline, applianceState } from "./extras2.js";
-import { wasteColor, wasteWhen, condText, condIcon, condSvg, label, camStream, attFilter, ATT_FILTERS, mediaView , lightCaps, batteryOf, groupMembers, groupKind, groupCaps, cardType, anyIco, cardCfg, isHidden, deg1 } from "./cards.js";
+import { wasteColor, wasteWhen, condText, condIcon, condSvg, label, camStream, attFilter, ATT_FILTERS, mediaView , lightCaps, batteryOf, groupMembers, groupKind, groupCaps, cardType, anyIco, cardCfg, isHidden, deg1, askToggle, isSocketStrip, stripLabel } from "./cards.js";
 import { roomPresets, snapshot, applyPreset, presetMatches, installUpdate, pendingUpdates } from "./features.js";
 import { modeList, toggleMode } from "./extras3.js";
 import { field, text, select, check, condFields } from "./settings.js";
@@ -221,8 +221,8 @@ export function renderPopup(p, pop) {
     case "strip": {
       const st = pop.st;
       return wrap(roomName, (p.config.cards || {})[st.id]?.name || (hass.devices?.[st.device]?.name_by_user || hass.devices?.[st.device]?.name || t("Stekkerdoos")), t("{n} van {m} aan", { n: st.switches.filter(e => isOn(hass.states[e.id])).length, m: st.switches.length }), html`
-        ${modes([{ label: t("Alles aan"), go: () => p.call("switch", "turn_on", { entity_id: st.switches.map(e => e.id) }) }, { label: t("Alles uit"), go: () => p.call("switch", "turn_off", { entity_id: st.switches.map(e => e.id) }) }], "n2")}
-        <ul>${st.switches.map(e => { const s = hass.states[e.id]; return li((p.config.cards || {})[e.id]?.icon || "mdi:power-socket-eu", label(p, e), isOn(s) ? t("Aan") : unavailable(s) ? t("Onbereikbaar") : t("Uit"), { on: isOn(s), sub: s?.attributes?.current_power_w ? `${s.attributes.current_power_w} W` : relTime(s?.last_changed), onclick: () => p.call("switch", "toggle", { entity_id: e.id }) }); })}</ul>`);
+        ${isSocketStrip(st) ? modes([{ label: t("Alles aan"), go: () => p.call("switch", "turn_on", { entity_id: st.switches.map(e => e.id) }) }, { label: t("Alles uit"), go: () => p.openPopup({ type: "confirm", title: deviceName(hass, st.device), big: "Alles ausschalten?", sub: st.switches.map(e => stripLabel(p, st, e)).join(", "), okLabel: "Ausschalten", ok: () => p.call("switch", "turn_off", { entity_id: st.switches.map(e => e.id) }) }) }], "n2") : nothing}
+        <ul>${st.switches.map(e => { const s = hass.states[e.id]; return li((p.config.cards || {})[e.id]?.icon || (isSocketStrip(st) ? "mdi:power-socket-eu" : "mdi:toggle-switch-outline"), stripLabel(p, st, e), isOn(s) ? t("Aan") : unavailable(s) ? t("Onbereikbaar") : t("Uit"), { on: isOn(s), sub: s?.attributes?.current_power_w ? `${s.attributes.current_power_w} W` : relTime(s?.last_changed), onclick: () => askToggle(p, e.id, `${deviceName(hass, st.device)} · ${stripLabel(p, st, e)}`, isSocketStrip(st) ? {} : { both: true, sub: "Das ist eine Einstellung des Geräts." }) }); })}</ul>`);
     }
     case "switch": {
       const s = hass.states[pop.e.id], on = isOn(s), d = pop.e.id.split(".")[0];
@@ -333,7 +333,7 @@ export function renderPopup(p, pop) {
       { const items = attFilter(p, home.attention);
       return wrap(t("Aandacht"), `${items.length} ${items.length === 1 ? t("melding") : t("meldingen")}`, t("Apparaten, batterijen en automatiseringen"), html`
         <div class="modes att">${ATT_FILTERS.map(([k, l]) => { const n = attFilter({ attFilter: k }, home.attention).length; return html`<button class=${(p.attFilter || "all") === k ? "on" : ""} @click=${() => { p.attFilter = k; }}>${t(l)}${n ? html`<b class="cnt">${n}</b>` : nothing}</button>`; })}</div>
-        <ul>${items.map(a => li(a.icon, a.name, a.kind === "battery" ? `${a.value}%` : a.kind === "unavailable" ? t("Offline") : a.kind === "notification" ? t("Sluiten") : a.kind === "update" ? t("Installeren") : t("Fout"), { sub: a.kind === "notification" ? `${a.text} · ${relTime(a.since)}` : a.kind === "update" ? a.text : `${a.room ? a.room.name + " · " : ""}${a.since ? relTime(a.since) : a.text}`, onclick: a.kind === "notification" ? () => p.call("persistent_notification", "dismiss", { notification_id: a.id }) : a.kind === "update" ? () => { const u = pendingUpdates(hass).find(x => x.id === a.id); if (u) installUpdate(p, u); } : a.room ? () => p.go(a.room) : null }))}</ul>`);
+        <ul>${items.map(a => li(a.icon, a.name, a.kind === "battery" ? (a.weak ? "Schwach" : `${a.value}%`) : a.kind === "unavailable" ? t("Offline") : a.kind === "notification" ? t("Sluiten") : a.kind === "update" ? t("Installeren") : t("Fout"), { sub: a.kind === "notification" ? `${a.text} · ${relTime(a.since)}` : a.kind === "update" ? a.text : `${a.room ? a.room.name + " · " : ""}${a.since ? relTime(a.since) : a.text}`, onclick: a.kind === "notification" ? () => p.call("persistent_notification", "dismiss", { notification_id: a.id }) : a.kind === "update" ? () => { const u = pendingUpdates(hass).find(x => x.id === a.id); if (u) installUpdate(p, u); } : a.room ? () => p.go(a.room) : null }))}</ul>`);
       }
     case "doors": case "windows": {
       const list = pop.type === "doors" ? [...home.doors, ...home.windows] : home.windows, open = list.filter(e => isOn(e.state)), isDoor = e => home.doors.includes(e);

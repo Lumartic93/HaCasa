@@ -64,6 +64,9 @@ export const styles = css`
   .ham ha-icon{--mdc-icon-size:20px}
   .pill{border-radius:999px;background:rgba(255,255,255,.10);backdrop-filter:blur(20px) saturate(1.3);-webkit-backdrop-filter:blur(20px) saturate(1.3);border:1px solid var(--line);box-shadow:0 1px 0 rgba(255,255,255,.08) inset,0 10px 30px rgba(0,0,0,.18)}
   .links{position:absolute;left:50%;top:0;transform:translateX(-50%);display:flex;gap:2px;padding:4px;max-width:calc(100% - 560px);overflow:auto;scrollbar-width:none}
+  .links .rl{display:flex;gap:2px;min-width:0;overflow-x:auto;scrollbar-width:none}.links .rl::-webkit-scrollbar{display:none}.links a{flex:none}
+  @media (max-width:900px){ .links .rl{display:contents} }
+  .card .lbl.swn span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .links a{font-size:clamp(12px,1vw,14px);white-space:nowrap;font-weight:600;padding:0 clamp(8px,.85vw,14px);height:36px;display:flex;align-items:center;border-radius:999px;color:var(--fg-2);cursor:pointer;transition:background .2s,color .2s}
   .links a:hover{background:rgba(255,255,255,.08);color:#fff}
   .links a.active{background:rgba(255,255,255,.26);color:#fff;font-weight:700}
@@ -74,13 +77,14 @@ export const styles = css`
   .links.srch .searchbar{position:static;transform:none;width:100%;animation:none}
   /* floor navigation: one pill per floor, rooms in a dropdown (hover on desktop, tap on touch) */
   /* the pill glass sits on ::before so the dropdown (a child) is not inside a backdrop-filter and can blur on its own; z-index lifts it over the search bar */
-  .links.floors{overflow:visible;position:absolute;z-index:7;background:none;backdrop-filter:none;-webkit-backdrop-filter:none;border:0;box-shadow:none}
+  .links.floors{overflow:visible;max-width:none;position:absolute;z-index:7;background:none;backdrop-filter:none;-webkit-backdrop-filter:none;border:0;box-shadow:none}
   .links.floors::before{content:"";position:absolute;inset:0;border-radius:inherit;background:rgba(255,255,255,.10);backdrop-filter:blur(20px) saturate(1.3);-webkit-backdrop-filter:blur(20px) saturate(1.3);border:1px solid var(--line);box-shadow:0 1px 0 rgba(255,255,255,.08) inset,0 10px 30px rgba(0,0,0,.18);z-index:-1}
   .links .fl{position:relative;display:flex;align-items:center}
   .links .fl>a{gap:6px}
   .links .fl>a small{font-weight:600;opacity:.6;font-size:.92em}
   .links .fl>a ha-icon{--mdc-icon-size:16px;width:16px;height:16px;opacity:.7;transition:transform .2s;margin-right:-4px}
   .links .fl.open>a ha-icon{transform:rotate(180deg)}
+  @media (max-width:1150px){ .links .fl>a small{display:none} }
   .links .dd{display:none;position:absolute;top:calc(100% + 8px);left:50%;transform:translateX(-50%);min-width:190px;flex-direction:column;gap:2px;padding:6px;border-radius:var(--r);background:rgba(255,255,255,.14);backdrop-filter:blur(24px) saturate(1.2);-webkit-backdrop-filter:blur(24px) saturate(1.2);border:1px solid var(--line);box-shadow:0 14px 34px rgba(0,0,0,.25);z-index:20;animation:fadeIn .15s ease-out both}
   .links .dd::before{content:"";position:absolute;left:0;right:0;top:-10px;height:10px}
   .links .dd a{height:40px;border-radius:var(--r-sm);padding:0 14px;font-size:14px}
